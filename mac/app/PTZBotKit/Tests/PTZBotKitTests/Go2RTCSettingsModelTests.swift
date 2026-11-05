@@ -120,7 +120,7 @@ struct Go2RTCSettingsModelTests {
 
     @Test("L'avertissement d'« Appliquer » en français et en anglais")
     func warning() {
-        #expect(Labels.go2rtcApplyWarning == "Le flux HomeKit sera coupé quelques secondes.")
-        #expect(Localization.$languageOverride.withValue("en") { Labels.go2rtcApplyWarning } == "The HomeKit stream will stop for a few seconds.")
+        #expect(Labels.go2rtcApplyWarning == "La vidéo dans Maison sera coupée quelques secondes.")
+        #expect(Localization.$languageOverride.withValue("en") { Labels.go2rtcApplyWarning } == "The video in the Home app will stop for a few seconds.")
     }
 }

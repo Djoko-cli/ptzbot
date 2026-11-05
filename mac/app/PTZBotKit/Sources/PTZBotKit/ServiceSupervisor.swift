@@ -41,9 +41,9 @@ public final class ServiceSupervisor {
     /// Délai entre SIGTERM et SIGKILL.
     public static let killDelay: TimeInterval = 5
     public static let enabledKey = "serviceEnabled"
-    public nonisolated static var crashLoopReason: String { Localization.text("ptzd s'arrête sans cesse : ouvrez le journal") }
+    public nonisolated static var crashLoopReason: String { Localization.text("Le pilotage s'arrête sans cesse : ouvrez le journal") }
     /// ptzd ne sort pas même après SIGKILL : l'arrêt est abandonné, ptzd n'est plus relancé par ce chemin.
-    public nonisolated static var unkillableReason: String { Localization.text("ptzd ne s'arrête pas : ouvrez le journal") }
+    public nonisolated static var unkillableReason: String { Localization.text("Le pilotage ne s'arrête pas : ouvrez le journal") }
 
     /// Codes de sortie de ptzd qui ne se corrigent pas en relançant : `failed`, sans relance.
     public static let busyStatus: Int32 = 75
@@ -215,7 +215,7 @@ public final class ServiceSupervisor {
                 exited(exit)
             }
         } catch {
-            state = .failed(reason: Localization.text("ptzd n'a pas pu être lancé : \(error.localizedDescription)"))
+            state = .failed(reason: Localization.text("Le pilotage n'a pas pu être lancé : \(error.localizedDescription)"))
             return
         }
         process = launched

@@ -43,7 +43,7 @@ struct DevicesView: View {
                     }
                 }
             } else {
-                Text(model.service == .active ? AppText.text("Aucun appareil appairé.") : AppText.text("ptzd ne répond pas."))
+                Text(model.service == .active ? AppText.text("Aucun appareil appairé.") : AppText.text("Le pilotage de la caméra ne répond pas."))
                     .foregroundStyle(.secondary)
             }
             if let error = model.lastError {

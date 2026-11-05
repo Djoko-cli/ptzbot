@@ -38,7 +38,7 @@ struct ServiceSupervisorTests {
         launcher.failure = FakeLauncher.Failure()
         let supervisor = makeSupervisor()
         supervisor.start()
-        #expect(supervisor.state == .failed(reason: "ptzd n'a pas pu être lancé : fichier introuvable"))
+        #expect(supervisor.state == .failed(reason: "Le pilotage n'a pas pu être lancé : fichier introuvable"))
         scheduler.advance(by: 60)
         #expect(launcher.launched.isEmpty)
     }
@@ -117,7 +117,7 @@ struct ServiceSupervisorTests {
         }
         #expect(launcher.launched.count == 6)
         try #require(launcher.last).exit()
-        #expect(supervisor.state == .failed(reason: "ptzd s'arrête sans cesse : ouvrez le journal"))
+        #expect(supervisor.state == .failed(reason: "Le pilotage s'arrête sans cesse : ouvrez le journal"))
         scheduler.advance(by: 300)
         #expect(launcher.launched.count == 6)
         // L'interrupteur, éteint puis rallumé, repart de zéro.

@@ -2687,53 +2687,53 @@
         }
       }
     },
-    "ptzd n'a pas pu être lancé : %@": {
+    "Le pilotage n'a pas pu être lancé : %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ptzd could not be started: %@"
+            "value": "Camera control could not be started: %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "ptzd n'a pas pu être lancé : %@"
+            "value": "Le pilotage n'a pas pu être lancé : %@"
           }
         }
       }
     },
-    "ptzd ne s'arrête pas : ouvrez le journal": {
+    "Le pilotage ne s'arrête pas : ouvrez le journal": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ptzd does not stop: open the log"
+            "value": "Camera control does not stop: open the log"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "ptzd ne s'arrête pas : ouvrez le journal"
+            "value": "Le pilotage ne s'arrête pas : ouvrez le journal"
           }
         }
       }
     },
-    "ptzd s'arrête sans cesse : ouvrez le journal": {
+    "Le pilotage s'arrête sans cesse : ouvrez le journal": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ptzd keeps stopping: open the log"
+            "value": "Camera control keeps stopping: open the log"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "ptzd s'arrête sans cesse : ouvrez le journal"
+            "value": "Le pilotage s'arrête sans cesse : ouvrez le journal"
           }
         }
       }
@@ -3027,70 +3027,70 @@
         }
       }
     },
-    "go2rtc s'arrête sans cesse : ouvrez le journal": {
+    "La vidéo s'arrête sans cesse : ouvrez le journal": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "go2rtc keeps stopping: open the log"
+            "value": "Video keeps stopping: open the log"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "go2rtc s'arrête sans cesse : ouvrez le journal"
+            "value": "La vidéo s'arrête sans cesse : ouvrez le journal"
           }
         }
       }
     },
-    "go2rtc n'a pas pu être lancé : %@": {
+    "La vidéo n'a pas pu être lancée : %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "go2rtc could not be started: %@"
+            "value": "Video could not be started: %@"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "go2rtc n'a pas pu être lancé : %@"
+            "value": "La vidéo n'a pas pu être lancée : %@"
           }
         }
       }
     },
-    "go2rtc manque dans PTZBot : réinstallez PTZBot": {
+    "Un composant vidéo manque (go2rtc) : réinstallez PTZBot": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "go2rtc is missing from PTZBot: reinstall PTZBot"
+            "value": "A video component is missing (go2rtc): reinstall PTZBot"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "go2rtc manque dans PTZBot : réinstallez PTZBot"
+            "value": "Un composant vidéo manque (go2rtc) : réinstallez PTZBot"
           }
         }
       }
     },
-    "go2rtc ne s'arrête pas : ouvrez le journal": {
+    "La vidéo ne s'arrête pas : ouvrez le journal": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "go2rtc does not stop: open the log"
+            "value": "Video does not stop: open the log"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "go2rtc ne s'arrête pas : ouvrez le journal"
+            "value": "La vidéo ne s'arrête pas : ouvrez le journal"
           }
         }
       }
@@ -3248,19 +3248,19 @@
         }
       }
     },
-    "Quitter PTZBot arrête aussi la caméra HomeKit.": {
+    "Quitter PTZBot arrête aussi la caméra dans Maison.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitting PTZBot also stops the HomeKit camera."
+            "value": "Quitting PTZBot also stops the camera in the Home app."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitter PTZBot arrête aussi la caméra HomeKit."
+            "value": "Quitter PTZBot arrête aussi la caméra dans Maison."
           }
         }
       }
@@ -3384,19 +3384,19 @@
         }
       }
     },
-    "Le flux HomeKit sera coupé quelques secondes.": {
+    "La vidéo dans Maison sera coupée quelques secondes.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The HomeKit stream will stop for a few seconds."
+            "value": "The video in the Home app will stop for a few seconds."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le flux HomeKit sera coupé quelques secondes."
+            "value": "La vidéo dans Maison sera coupée quelques secondes."
           }
         }
       }

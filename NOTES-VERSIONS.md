@@ -6,6 +6,16 @@ release and to the update window.
 PTZBot pour Mac. Chaque section a un bloc **English**, puis un bloc **Français** ; les mêmes notes servent à la
 version GitHub et à la fenêtre de mise à jour.
 
+## 1.3.0
+
+**English**
+
+- **The menu bar panel names the services by what they do.** "ptzd service" becomes **Camera control**, and "go2rtc" becomes **Live video and Home**; Talkback keeps its name. The messages under each line follow ("Camera control keeps stopping: open the log", "Video could not be started: …"), and so does the Devices window. The technical names stay where they help to find a problem: in the logs, in the tooltip of each line, and in the messages about ports and configuration files. The Home app is now called by its name instead of HomeKit, when you quit PTZBot and when you apply a camera setting.
+
+**Français**
+
+- **Le panneau de la barre des menus nomme les services par ce qu'ils font.** « Service ptzd » devient **Pilotage de la caméra**, et « go2rtc » devient **Vidéo en direct et Maison** ; Talkback garde son nom. Les messages sous chaque ligne suivent (« Le pilotage s'arrête sans cesse : ouvrez le journal », « La vidéo n'a pas pu être lancée : … »), comme la fenêtre Appareils. Les noms techniques restent là où ils aident à trouver un problème : dans les journaux, dans l'info-bulle de chaque ligne, et dans les messages sur les ports et les fichiers de configuration. L'app Maison est maintenant appelée par son nom au lieu de HomeKit, quand vous quittez PTZBot et quand vous appliquez un réglage de la caméra.
+
 ## 1.2.1
 
 **English**

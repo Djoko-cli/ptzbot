@@ -153,5 +153,5 @@ extension Labels {
     }
 
     /// L'avertissement d'« Appliquer » quand go2rtc tourne (spec B3 § 6.2).
-    public static var go2rtcApplyWarning: String { Localization.text("Le flux HomeKit sera coupé quelques secondes.") }
+    public static var go2rtcApplyWarning: String { Localization.text("La vidéo dans Maison sera coupée quelques secondes.") }
 }

@@ -122,10 +122,10 @@ extension Labels {
     public static func go2rtcFailure(_ failure: Go2RTCFailure) -> String {
         switch failure {
         case let .blocked(block): go2rtcBlock(block)
-        case .crashLoop: Localization.text("go2rtc s'arrête sans cesse : ouvrez le journal")
-        case let .launch(reason): Localization.text("go2rtc n'a pas pu être lancé : \(reason)")
-        case .missingBinary: Localization.text("go2rtc manque dans PTZBot : réinstallez PTZBot")
-        case .unkillable: Localization.text("go2rtc ne s'arrête pas : ouvrez le journal")
+        case .crashLoop: Localization.text("La vidéo s'arrête sans cesse : ouvrez le journal")
+        case let .launch(reason): Localization.text("La vidéo n'a pas pu être lancée : \(reason)")
+        case .missingBinary: Localization.text("Un composant vidéo manque (go2rtc) : réinstallez PTZBot")
+        case .unkillable: Localization.text("La vidéo ne s'arrête pas : ouvrez le journal")
         }
     }
 
@@ -137,15 +137,17 @@ extension Labels {
         }
     }
 
-    /// Le survol de la rangée go2rtc : le nombre de clients et le détail par protocole ; nil sans lecture de l'API.
-    public static func go2rtcHelp(_ stream: Go2RTCStreamStatus?) -> String? {
-        guard let clients = stream?.clients else { return nil }
+    /// Le survol de la rangée vidéo : le nom technique du service (celui du journal), puis le nombre de clients et le
+    /// détail par protocole ; le nom seul sans lecture de l'API.
+    public static func go2rtcHelp(_ stream: Go2RTCStreamStatus?) -> String {
+        guard let clients = stream?.clients else { return "go2rtc" }
         let count = clients.total
-        switch count {
-        case 0: return Localization.text("Aucun client")
-        case 1: return Localization.text("1 client · \(go2rtcClientsDetail(clients))")
-        default: return Localization.text("\(count) clients · \(go2rtcClientsDetail(clients))")
+        let detail = switch count {
+        case 0: Localization.text("Aucun client")
+        case 1: Localization.text("1 client · \(go2rtcClientsDetail(clients))")
+        default: Localization.text("\(count) clients · \(go2rtcClientsDetail(clients))")
         }
+        return "go2rtc · \(detail)"
     }
 
     /// « RTSP ×1, WebRTC ×1 » : les protocoles connus d'abord, dans cet ordre.
@@ -169,5 +171,5 @@ extension Labels {
     public static var cameraAccessDenied: String { Localization.text("Accès à la caméra refusé") }
     public static var customConfigFile: String { Localization.text("Fichier de configuration personnalisé") }
     /// La confirmation de « Quitter » quand go2rtc est allumé (spec B3 § 3.3).
-    public static var quitStopsCamera: String { Localization.text("Quitter PTZBot arrête aussi la caméra HomeKit.") }
+    public static var quitStopsCamera: String { Localization.text("Quitter PTZBot arrête aussi la caméra dans Maison.") }
 }

@@ -392,23 +392,6 @@
         }
       }
     },
-    "Ouvrir le journal de ptzd": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open the ptzd Log"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir le journal de ptzd"
-          }
-        }
-      }
-    },
     "Ouvrir les réglages de confidentialité": {
       "extractionState": "manual",
       "localizations": {
@@ -715,19 +698,19 @@
         }
       }
     },
-    "ptzd ne répond pas.": {
+    "Le pilotage de la caméra ne répond pas.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ptzd is not responding."
+            "value": "Camera control is not responding."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "ptzd ne répond pas."
+            "value": "Le pilotage de la caméra ne répond pas."
           }
         }
       }
@@ -762,23 +745,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copier la commande de réparation"
-          }
-        }
-      }
-    },
-    "Ouvrir le journal de go2rtc": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open the go2rtc log"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ouvrir le journal de go2rtc"
           }
         }
       }
@@ -1272,6 +1238,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reprendre"
+          }
+        }
+      }
+    },
+    "Pilotage de la caméra": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Camera control"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilotage de la caméra"
+          }
+        }
+      }
+    },
+    "Vidéo en direct et Maison": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live video and Home"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vidéo en direct et Maison"
           }
         }
       }

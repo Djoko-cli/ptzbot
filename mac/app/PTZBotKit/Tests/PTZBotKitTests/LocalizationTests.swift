@@ -279,7 +279,7 @@ struct LocalizationTests {
             #expect(Labels.route(.mac) == "This Mac")
             #expect(Labels.sdkDetail(.compileFailed(fallback: true)) == "The previous obsbot-ai stays in use. Details are in obsbot-ai-compilation.log.")
             #expect(ServiceSupervisor.busyReason(port: 1985) == "Port 1985 is already in use: another ptzd may still be running")
-            #expect(ServiceSupervisor.crashLoopReason == "ptzd keeps stopping: open the log")
+            #expect(ServiceSupervisor.crashLoopReason == "Camera control keeps stopping: open the log")
             #expect(SDKRejection.noArm64(architectures: ["x86_64"]).message == "This SDK has no Apple silicon version (x86_64).")
             #expect(SDKInstallError.copyFailed("x").message == "The SDK could not be copied: x")
             #expect(LegacyMigrationError.stillLoaded.message == "The previous installation did not stop in time.")

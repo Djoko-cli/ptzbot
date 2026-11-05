@@ -114,10 +114,10 @@ struct PanelView: View {
     private var serviceSection: some View {
         PanelSection(Labels.serviceSection) {
             let ptzd = Labels.ptzdIndicator(supervisor.state, connection: model.service, legacy: legacy)
-            PanelRow(icon: "server.rack", title: AppText.text("Service ptzd")) {
+            PanelRow(icon: "server.rack", title: AppText.text("Pilotage de la caméra")) {
                 HStack(spacing: 8) {
                     StatusDot(tone: ptzd.tone)
-                    Toggle(AppText.text("Service ptzd"), isOn: Binding(get: { supervisor.isEnabled }, set: { supervisor.setEnabled($0) }))
+                    Toggle(AppText.text("Pilotage de la caméra"), isOn: Binding(get: { supervisor.isEnabled }, set: { supervisor.setEnabled($0) }))
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.small)
@@ -128,7 +128,7 @@ struct PanelView: View {
                     PanelNote(line, color: ptzd.tone.color)
                 }
                 if Labels.showsLog(supervisor.state, connection: model.service) {
-                    Button(AppText.text("Ouvrir le journal de ptzd")) {
+                    Button(AppText.text("Ouvrir le journal")) {
                         LogOpener.openPTZDLog()
                     }
                     .buttonStyle(.link)
@@ -151,6 +151,8 @@ struct PanelView: View {
                     PanelNote(AppText.text("config.json illisible : port 1985 essayé."))
                 }
             }
+            // Le nom technique au survol : c'est celui du journal et des messages de diagnostic.
+            .help(AppText.text("Service ptzd"))
             Divider()
             go2rtcRow
             Divider()
@@ -191,11 +193,11 @@ struct PanelView: View {
     private var go2rtcRow: some View {
         let indicator = Labels.go2rtcIndicator(go2rtc.state, isEnabled: go2rtc.isEnabled, usesCustomFile: go2rtc.usesCustomFile,
                                                health: go2rtcMonitor.health)
-        return PanelRow(icon: "video", title: "go2rtc") {
+        return PanelRow(icon: "video", title: AppText.text("Vidéo en direct et Maison")) {
             HStack(spacing: 8) {
                 StatusDot(tone: indicator.tone)
                 Toggle(isOn: Binding(get: { go2rtc.isEnabled }, set: { go2rtc.setEnabled($0) })) {
-                    Text(verbatim: "go2rtc")
+                    Text(AppText.text("Vidéo en direct et Maison"))
                 }
                     .labelsHidden()
                     .toggleStyle(.switch)
@@ -220,14 +222,14 @@ struct PanelView: View {
                 .font(.caption)
             }
             if case .failed = go2rtc.state {
-                Button(AppText.text("Ouvrir le journal de go2rtc")) {
+                Button(AppText.text("Ouvrir le journal")) {
                     LogOpener.openGo2RTCLog()
                 }
                 .buttonStyle(.link)
                 .font(.caption)
             }
         }
-        .help(Labels.go2rtcHelp(go2rtcMonitor.stream) ?? "")
+        .help(Labels.go2rtcHelp(go2rtcMonitor.stream))
     }
 
     // MARK: - Caméra
