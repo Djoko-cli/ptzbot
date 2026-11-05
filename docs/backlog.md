@@ -202,6 +202,8 @@ Ce que le SDK offre, lu le 02/11 (à confirmer sur la caméra) :
 
 ## Noms des services dans la barre des menus de PTZBot (demande de Djoko, 02/11/2026)
 
+**Statut :** prototype fait le 05/11/2026 (branche `feat/libelles`), pour la 1.3.0. Largeur mesurée : le titre le plus long, « Vidéo en direct et Maison », fait 154 pt pour au moins 168 pt disponibles. Reste le coup d'œil au banc, en français et en anglais.
+
 Le panneau de la barre des menus nomme deux lignes par le nom technique du service (`PanelView.swift`) : « Service ptzd » et « go2rtc ». Les remplacer par ce que fait le service, en français et en anglais (`Localizable.xcstrings`).
 
 Libellés choisis par Djoko le 05/11/2026 :
