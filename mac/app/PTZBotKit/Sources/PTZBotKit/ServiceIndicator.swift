@@ -171,5 +171,5 @@ extension Labels {
     public static var cameraAccessDenied: String { Localization.text("Accès à la caméra refusé") }
     public static var customConfigFile: String { Localization.text("Fichier de configuration personnalisé") }
     /// La confirmation de « Quitter » quand go2rtc est allumé (spec B3 § 3.3).
-    public static var quitStopsCamera: String { Localization.text("Quitter PTZBot arrête aussi la caméra dans Maison.") }
+    public static var quitStopsCamera: String { Localization.text("Quitter PTZBot arrête aussi la caméra HomeKit.") }
 }

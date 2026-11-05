@@ -86,7 +86,7 @@ struct ServiceIndicatorTests {
             #expect(Labels.coreAudioStuck == "coreaudiod is not responding: the camera is stuck")
             #expect(Labels.capturesStuck == "ffmpeg captures are stuck")
             #expect(Labels.capturesStuckLong == "ffmpeg captures are stuck: open the log")
-            #expect(Labels.quitStopsCamera == "Quitting PTZBot also stops the camera in the Home app.")
+            #expect(Labels.quitStopsCamera == "Quitting PTZBot also stops the HomeKit camera.")
             #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: Go2RTCClients(byType: ["rtsp": 2]), hasActiveProducer: true)) == "go2rtc · 2 clients · RTSP ×2")
         }
     }

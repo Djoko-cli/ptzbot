@@ -3248,19 +3248,19 @@
         }
       }
     },
-    "Quitter PTZBot arrête aussi la caméra dans Maison.": {
+    "Quitter PTZBot arrête aussi la caméra HomeKit.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitting PTZBot also stops the camera in the Home app."
+            "value": "Quitting PTZBot also stops the HomeKit camera."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitter PTZBot arrête aussi la caméra dans Maison."
+            "value": "Quitter PTZBot arrête aussi la caméra HomeKit."
           }
         }
       }
@@ -3384,19 +3384,19 @@
         }
       }
     },
-    "La vidéo dans Maison sera coupée quelques secondes.": {
+    "Le flux HomeKit sera coupé quelques secondes.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The video in the Home app will stop for a few seconds."
+            "value": "The HomeKit stream will stop for a few seconds."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "La vidéo dans Maison sera coupée quelques secondes."
+            "value": "Le flux HomeKit sera coupé quelques secondes."
           }
         }
       }
