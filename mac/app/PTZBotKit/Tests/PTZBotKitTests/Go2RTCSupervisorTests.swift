@@ -218,6 +218,64 @@ struct Go2RTCSupervisorTests {
         #expect(launcher.launched.count == 1)
     }
 
+    @Test("Un appareil se branche pendant les essais ou une relance programmée (caméra puis micro du même OBSBOT) : aucun lancement de plus")
+    func deviceConnectedWhileStartingOrRestarting() async throws {
+        preparer.queued = [.blocked(.cameraMissing)]
+        let supervisor = makeSupervisor()
+        await started(supervisor)
+        #expect(supervisor.state == .starting)
+        #expect(!supervisor.captureDeviceConnected())
+        await supervisor.waitForPreparation()
+        #expect(preparer.prepared.count == 1, "le branchement n'ajoute pas de préparation")
+        scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == .running, "l'essai programmé n'a pas été remplacé")
+        #expect(preparer.prepared.count == 2)
+        try #require(launcher.last).exit()
+        #expect(supervisor.state == .restarting(count: 1))
+        #expect(!supervisor.captureDeviceConnected())
+        #expect(supervisor.state == .restarting(count: 1))
+        scheduler.advance(by: 1)
+        await supervisor.waitForPreparation()
+        #expect(launcher.launched.count == 2)
+        #expect(supervisor.state == .running)
+    }
+
+    @Test("Pause de veille en échec « absente », puis interrupteur éteint : la reprise ne lance rien ; puis quitter : rien non plus")
+    func pauseWhileDeviceMissingThenSwitchedOffOrQuit() async throws {
+        preparer.result = .blocked(.cameraMissing)
+        let supervisor = makeSupervisor()
+        await started(supervisor)
+        for _ in 0 ..< Go2RTCSupervisor.deviceRetries {
+            scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+            await supervisor.waitForPreparation()
+        }
+        supervisor.pauseForSleep {}
+        #expect(supervisor.isPausedForSleep)
+        preparer.result = .ready(FakePreparer.readyLaunch)
+        supervisor.setEnabled(false)
+        supervisor.setEnabled(true)
+        #expect(supervisor.state == .stopped, "en pause, l'interrupteur rallumé ne lance rien")
+        supervisor.setEnabled(false)
+        #expect(supervisor.resumeAfterSleep() == .switchedOff)
+        supervisor.setEnabled(true)
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == .running, "hors pause, l'interrupteur relance")
+        #expect(launcher.launched.count == 1)
+
+        preparer.result = .blocked(.cameraMissing)
+        let quitting = makeSupervisor()
+        await started(quitting)
+        for _ in 0 ..< Go2RTCSupervisor.deviceRetries {
+            scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+            await quitting.waitForPreparation()
+        }
+        quitting.pauseForSleep {}
+        quitting.stop(forQuit: true)
+        #expect(quitting.resumeAfterSleep() == .quitting)
+        #expect(launcher.launched.count == 1)
+    }
+
     @Test("Veille pendant l'échec « absente » : completion tout de suite, en pause ; l'appareil revient au réveil sombre, rien ne part ; le vrai réveil relance",
           arguments: [Go2RTCBlock.cameraMissing, .microphoneMissing])
     func pauseForSleepWhileDeviceMissing(_ block: Go2RTCBlock) async throws {
