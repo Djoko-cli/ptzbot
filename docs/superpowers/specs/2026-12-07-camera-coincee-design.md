@@ -4,7 +4,7 @@ Date : 07/12/2026. Spec courte (changement borné), validée en conversation ave
 
 ## Feuille de route
 
-- [ ] Phase 1 : gardien, bouton Recentrer et journal horodaté (prototype, relecture, banc)
+- [x] Phase 1 : gardien, bouton Recentrer et journal horodaté (prototype, relecture, banc)
 
 ## 1. Intention
 
