@@ -85,6 +85,8 @@ enum AIOrder: Equatable, Sendable {
     case trackingStatus
     case privacy(on: Bool)
     case privacyStatus
+    /// Remet la nacelle au centre, 0°/0° (`gimbalRstPosR`, spec caméra coincée § 4).
+    case recenter
     case exposureStatus
     case exposure(ExposureSetting)
 
@@ -95,6 +97,7 @@ enum AIOrder: Equatable, Sendable {
         case .trackingStatus: "tracking status"
         case let .privacy(on): on ? "privacy on" : "privacy off"
         case .privacyStatus: "privacy status"
+        case .recenter: "recenter"
         case .exposureStatus: "exposure status"
         case let .exposure(setting): "exposure set \(setting.shutter) \(setting.auto ? "auto" : "manual")"
         }
@@ -113,6 +116,9 @@ public protocol AIRunner: AnyObject {
     func runPrivacy(on: Bool, completion: @escaping @MainActor @Sendable (AIResult) -> Void)
     /// Lit l'état réel de la caméra (`privacy status`, spec § 6.5 bis).
     func readPrivacy(completion: @escaping @MainActor @Sendable (PrivacyReading) -> Void)
+    /// Remet la nacelle au centre, 0°/0° (`recenter`, spec caméra coincée § 4). Un utilitaire d'avant cet ordre rend
+    /// `unknownOrder`. Même contrat que `run`.
+    func recenter(completion: @escaping @MainActor @Sendable (AIResult) -> Void)
     /// Lit le réglage d'exposition de la caméra (`exposure status`, spec § 6.11).
     func readExposure(completion: @escaping @MainActor @Sendable (ExposureReading) -> Void)
     /// Applique un réglage d'exposition (`exposure set`, spec § 6.11). Même contrat que `run`.
@@ -149,6 +155,9 @@ extension AIRunner {
     }
     public func readExposure(completion: @escaping @MainActor @Sendable (ExposureReading) -> Void) {
         completion(.failed(.launchFailed("exposition indisponible")))
+    }
+    public func recenter(completion: @escaping @MainActor @Sendable (AIResult) -> Void) {
+        completion(.launchFailed("recentrage indisponible"))
     }
     public func readTracking(completion: @escaping @MainActor @Sendable (TrackingReading) -> Void) {
         completion(.failed(.launchFailed("mode IA illisible")))

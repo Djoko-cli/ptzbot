@@ -811,7 +811,15 @@ public final class WebSocketServer {
         publishAdmin()
         // Ce que le client va afficher est relu sur la caméra (vie privée native, spec § 6.5 bis) ; un changement est
         // diffusé à tous.
+        // Les iPhone d'abord : la lecture du gardien que déclenche la connexion dit alors « un iPhone connecté ».
+        countRemoteClients()
         controller.clientConnected()
+    }
+
+    /// Les iPhone connectés (authentifiés, hors du Mac) : pour le gardien, ils se servent de la caméra (spec caméra
+    /// coincée § 4). La connexion de confiance du panneau, toujours ouverte, ne compte pas.
+    private func countRemoteClients() {
+        controller.remoteClientsChanged(deviceCount)
     }
 
     /// Le même iPhone s'authentifie de nouveau (Wi-Fi vers 4G) : l'ancienne connexion est peut-être
@@ -891,6 +899,7 @@ public final class WebSocketServer {
         controller.clientDisconnected(id)
         if client.authenticated {
             publishAdmin()
+            countRemoteClients()
         }
     }
 

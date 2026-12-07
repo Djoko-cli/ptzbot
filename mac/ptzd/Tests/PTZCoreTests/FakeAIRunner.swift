@@ -33,6 +33,8 @@ final class FakeAIRunner: AIRunner {
         case status
         case exposureStatus
         case exposure(ExposureSetting)
+        /// `recenter` (gimbalRstPosR) : réussi, il remet la caméra liée à 0°/0°, pan compris, zoom inchangé.
+        case recenter
     }
 
     private enum Completion {
@@ -80,6 +82,9 @@ final class FakeAIRunner: AIRunner {
     var exposureUnreadable = false
     /// Vitesse de la remontée (degrés par seconde) : 87° en 1,1 s, mesuré le 19/10. Un test peut la ralentir (m4).
     var riseSpeed: Double = 80
+    /// La position que la caméra reprend au réveil, à la place de celle d'avant le mode natif (un test simule ainsi une
+    /// caméra qui se réveille encore tête baissée, spec caméra coincée § 4).
+    var wakeReturn: PanTiltPosition?
 
     /// Ordres acceptés, dans l'ordre.
     private(set) var received: [Order] = []
@@ -189,6 +194,15 @@ final class FakeAIRunner: AIRunner {
 
     func runPrivacy(on: Bool, completion: @escaping @MainActor @Sendable (AIResult) -> Void) {
         accept(.privacy(on), .result(completion))
+    }
+
+    func recenter(completion: @escaping @MainActor @Sendable (AIResult) -> Void) {
+        accept(.recenter, .result(completion))
+    }
+
+    /// Recentrages reçus.
+    var recenters: Int {
+        received.filter { $0 == .recenter }.count
     }
 
     func readPrivacy(completion: @escaping @MainActor @Sendable (PrivacyReading) -> Void) {
@@ -323,6 +337,9 @@ final class FakeAIRunner: AIRunner {
         if effect, case let .tracking(on) = pending.order {
             aiMode = on ? .on : .off
         }
+        if effect, pending.order == .recenter, state == .run {
+            camera?.position = PanTiltPosition(pan: 0, tilt: 0)
+        }
         switch pending.completion {
         case let .result(done):
             done(result)
@@ -375,7 +392,7 @@ final class FakeAIRunner: AIRunner {
             }
         } else {
             // Sans position notée (état posé par le test), celle où ptzd la met toujours avant le mode natif : −70°.
-            let back = beforeNative ?? PanTiltPosition(pan: camera.position.pan, tilt: PrivacyReconciler.privacyTilt)
+            let back = wakeReturn ?? beforeNative ?? PanTiltPosition(pan: camera.position.pan, tilt: PrivacyReconciler.privacyTilt)
             // La remontée dure plus longtemps pour une course plus longue (m4) : la position change par paliers.
             let duration = max(Self.riseTime, abs(back.tilt - camera.position.tilt) / riseSpeed)
             let start = camera.position

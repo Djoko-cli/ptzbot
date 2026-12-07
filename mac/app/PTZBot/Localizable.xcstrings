@@ -426,6 +426,23 @@
         }
       }
     },
+    "Position": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Position"
+          }
+        }
+      }
+    },
     "QR code expiré": {
       "extractionState": "manual",
       "localizations": {
@@ -439,6 +456,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "QR code expiré"
+          }
+        }
+      }
+    },
+    "Recentrer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recenter"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recentrer"
           }
         }
       }

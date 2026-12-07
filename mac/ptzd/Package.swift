@@ -16,7 +16,7 @@ let package = Package(
             name: "PTZCore",
             dependencies: [.product(name: "NacelleProtocol", package: "NacelleProtocol")]
         ),
-        .target(name: "UVCCamera", dependencies: ["CUVC", "PTZCore"]),
+        .target(name: "UVCCamera", dependencies: ["CUVC", "PTZCore"], linkerSettings: [.linkedFramework("CoreMediaIO")]),
         .target(
             name: "PTZAuth",
             dependencies: [.product(name: "NacelleProtocol", package: "NacelleProtocol")]

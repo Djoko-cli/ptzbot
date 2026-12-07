@@ -29,6 +29,8 @@ public enum ErrorTexts {
                 Localization.text("L'exposition automatique n'a pas été activée : le réglage de la caméra ne se lit pas.")
             case ExposureFailureText.activateFailed:
                 Localization.text("L'exposition automatique n'a pas pu être activée.")
+            case RecenterFailureText.failed:
+                Localization.text("La caméra n'a pas pu être recentrée.")
             case ExposureFailureText.deactivateFailed:
                 Localization.text("L'exposition automatique n'a pas pu être désactivée : la caméra est restée en automatique.")
             default:

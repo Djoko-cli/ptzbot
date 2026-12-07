@@ -77,6 +77,11 @@ public final class PanelModel {
         send(.autoExposure(on: on))
     }
 
+    /// Réveille la caméra si elle dort, puis remet la nacelle au centre (spec caméra coincée § 5).
+    public func recenter() {
+        send(.recenter)
+    }
+
     public func kick(_ deviceID: String) {
         send(.kick(deviceID: deviceID))
     }

@@ -15,6 +15,14 @@ import Foundation
 /// rappel rend `launchFailed`. Parti, il rend `isReady` faux, comme un ordre d'exposition : la vie privée ne l'attend
 /// jamais.
 ///
+/// **Les ordres du gardien** (lecture de l'état, réveil, recentrage : `StuckCameraGuard`, spec caméra coincée § 4) partent
+/// au rang de la vie privée, dans l'ordre d'arrivée. Le réveil (`Run`) et le recentrage (`gimbalRstPosR`) rendent la main
+/// tout de suite, la caméra bougeant ensuite d'elle-même : une entrée en vie privée attend au pire un de ces ordres, puis
+/// prend le chemin rapide (`privacy on`, ordre natif). Le repli (−70° par UVC) ne doit jamais partir pendant que la caméra
+/// se réveille ou remonte d'elle-même : un seul pilote de la position. Leur condition est relue au moment de partir, comme
+/// pour les ordres de fond du suivi : fausse (vie privée voulue entre-temps, session abandonnée), l'ordre n'est jamais
+/// envoyé, et son rappel rend `discarded`.
+///
 /// `reset` passe à l'utilitaire : l'ordre en cours échoue, et l'ordre suivant de la file part sur un utilitaire neuf.
 @MainActor
 public final class AIOrderQueue: AIRunner {
@@ -35,7 +43,7 @@ public final class AIOrderQueue: AIRunner {
     }
 
     /// Rappel d'un ordre de fond écarté à son tour (sa condition est devenue fausse).
-    static let discarded = AIResult.launchFailed("ordre de fond du suivi IA écarté")
+    public static let discarded = AIResult.launchFailed("ordre de fond écarté")
 
     private let runner: any AIRunner
     private var jobs: [Job] = []
@@ -72,6 +80,65 @@ public final class AIOrderQueue: AIRunner {
         enqueue { [runner] done in
             runner.readPrivacy { reading in
                 completion(reading)
+                done()
+            }
+        }
+    }
+
+    public func recenter(completion: @escaping @MainActor @Sendable (AIResult) -> Void) {
+        recenter(when: { true }, completion: completion)
+    }
+
+    /// Recentrage (gardien ou bouton) : `allowed` est relue quand vient son tour ; fausse, rien ne part.
+    public func recenter(
+        when allowed: @escaping @MainActor () -> Bool,
+        completion: @escaping @MainActor @Sendable (AIResult) -> Void
+    ) {
+        enqueue { [runner] done in
+            guard allowed() else {
+                completion(Self.discarded)
+                done()
+                return
+            }
+            runner.recenter { result in
+                completion(result)
+                done()
+            }
+        }
+    }
+
+    /// Lecture de l'état réel pour le gardien : `allowed` est relue quand vient son tour ; fausse, rien ne part.
+    public func readPrivacy(
+        when allowed: @escaping @MainActor () -> Bool,
+        completion: @escaping @MainActor @Sendable (PrivacyReading) -> Void
+    ) {
+        enqueue { [runner] done in
+            guard allowed() else {
+                completion(.failed(Self.discarded, pitch: nil))
+                done()
+                return
+            }
+            runner.readPrivacy { reading in
+                completion(reading)
+                done()
+            }
+        }
+    }
+
+    /// Réveil d'une caméra endormie par le gardien (`privacy off`, l'ordre `Run` de la sortie de vie privée) : `allowed`
+    /// est relue quand vient son tour ; fausse, rien ne part.
+    public func wake(
+        when allowed: @escaping @MainActor () -> Bool,
+        completion: @escaping @MainActor @Sendable (AIResult) -> Void
+    ) {
+        enqueue { [runner] done in
+            guard allowed() else {
+                completion(Self.discarded)
+                done()
+                return
+            }
+            runner.runPrivacy(on: false) { result in
+                completion(result)
                 done()
             }
         }

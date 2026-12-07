@@ -276,6 +276,20 @@ struct PanelView: View {
                 }
             }
             Divider()
+            // Recentrer (spec caméra coincée § 5) : réveil si la caméra dort, puis 0°/0°, même suivi IA activé ; grisé
+            // pendant la vie privée et caméra absente (ptzd arrêté : toute la section l'est). La note vient du gardien.
+            PanelRow(icon: "scope", title: AppText.text("Position")) {
+                Button(AppText.text("Recentrer")) {
+                    model.recenter()
+                }
+                .controlSize(.small)
+                .disabled(!Labels.recenterEnabled(model.state))
+            } notes: {
+                if let note = Labels.positionNote(model.state) {
+                    PanelNote(note, color: .orange)
+                }
+            }
+            Divider()
             PanelRow(icon: "eye.slash", title: AppText.text("Vie privée"), subtitle: privacySubtitle) {
                 Toggle(AppText.text("Vie privée"), isOn: Binding(get: { model.state?.privacy ?? false }, set: { model.setPrivacy($0) }))
                     .labelsHidden()

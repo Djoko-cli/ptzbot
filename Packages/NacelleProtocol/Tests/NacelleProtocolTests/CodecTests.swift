@@ -25,6 +25,7 @@ struct ClientMessageTests {
         .aiUpdated,
         .autoExposure(on: true),
         .autoExposure(on: false),
+        .recenter,
     ])
     func roundTrip(_ message: ClientMessage) throws {
         let text = try NacelleCodec.encode(message)
@@ -51,6 +52,12 @@ struct ClientMessageTests {
         #expect(try NacelleCodec.encode(ClientMessage.autoExposure(on: true)) == #"{"on":true,"type":"autoExposure"}"#)
         #expect(try NacelleCodec.decodeClient(#"{"on":false,"type":"autoExposure"}"#) == .autoExposure(on: false))
         #expect(throws: (any Error).self) { try NacelleCodec.decodeClient(#"{"type":"autoExposure"}"#) }
+    }
+
+    @Test("recenter s'écrit avec son seul type (spec caméra coincée § 5)")
+    func recenterFormat() throws {
+        #expect(try NacelleCodec.encode(ClientMessage.recenter) == #"{"type":"recenter"}"#)
+        #expect(try NacelleCodec.decodeClient(#"{"type":"recenter"}"#) == .recenter)
     }
 
     @Test("forgetMe s'écrit avec son seul type")
@@ -231,6 +238,32 @@ struct ServerMessageTests {
         var expected = snapshot
         expected.privacyMode = nil
         #expect(decoded == expected)
+    }
+
+    @Test("wakeFailed : vrai, écrit et relu ; faux, omis (spec caméra coincée § 4)")
+    func wakeFailedField() throws {
+        var snapshot = Self.known
+        #expect(try !NacelleCodec.encode(ServerMessage.state(snapshot)).contains("wakeFailed"))
+        snapshot.wakeFailed = true
+        let text = try NacelleCodec.encode(ServerMessage.state(snapshot))
+        #expect(text.contains(#""wakeFailed":true"#))
+        #expect(try NacelleCodec.decodeServer(text) == .state(snapshot))
+    }
+
+    @Test("wakeFailed : absent (ptzd d'avant le gardien) ou illisible, il se lit faux")
+    func wakeFailedAbsent() throws {
+        let text = #"{"aiTracking":"off","camera":"connected","control":"ready","moving":false,"pan":0,"privacy":false,"tilt":0,"type":"state","zoom":0}"#
+        guard case let .state(snapshot) = try NacelleCodec.decodeServer(text) else {
+            Issue.record("state attendu")
+            return
+        }
+        #expect(!snapshot.wakeFailed)
+        let odd = text.replacingOccurrences(of: #""zoom":0"#, with: #""zoom":0,"wakeFailed":"oui""#)
+        guard case let .state(decoded) = try NacelleCodec.decodeServer(odd) else {
+            Issue.record("state attendu")
+            return
+        }
+        #expect(!decoded.wakeFailed)
     }
 
     @Test("autoExposure : présent, écrit et relu (spec § 6.11)", arguments: [AutoExposure.on, .off, .unavailable])
