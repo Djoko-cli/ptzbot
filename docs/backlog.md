@@ -186,6 +186,10 @@ Constat de Djoko : après une longue veille du Mac, le suivi IA ne revient pas, 
 - passer par la même file que la vie privée et l'exposition, la vie privée restant prioritaire ;
 - au banc : veille du Mac d'une heure ou plus, suivi activé avant ; puis caméra débranchée et rebranchée, suivi activé.
 
+## Caméra coincée tête baissée : gardien de ptzd et bouton Recentrer (demande de Djoko, 07/12/2026)
+
+**Statut :** fait (07/12/2026), sur main, pour la 1.3.0 (décision de Djoko du 07/12 : pas de publication à part, la 1.3.0 attend les autres sujets de ce backlog). Spec `docs/superpowers/specs/2026-12-07-camera-coincee-design.md`, banc § 10. Suites ouvertes : la caméra perd son alimentation sur le hub USB de l'écran (constat du banc, piste pour la cause de la panne) ; go2rtc reste sur « Caméra OBSBOT absente » quand la caméra revient après plus de 30 s d'absence (voir l'entrée `noPID` des mineurs de B3 : les nouveaux essais s'arrêtent après 15 fois 2 s).
+
 ## Toucher pour faire la mise au point (app iOS, demande de Djoko, 02/11/2026)
 
 Un toucher sur la vidéo de PTZBot iOS pour faire la mise au point sur ce point de l'image, comme dans l'app Appareil photo : un repère carré à l'endroit touché, puis la caméra fait le point. Sans conflit avec le joystick, le tap du mode épuré, le double tap et le pincement du zoom de l'affichage (geste à choisir : appui long, ou toucher en mode dédié).
