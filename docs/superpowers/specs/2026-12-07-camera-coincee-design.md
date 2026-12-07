@@ -73,7 +73,7 @@ Ses ordres (lecture, réveil, recentrage) passent par la file de l'utilitaire, a
 ## 5. Le bouton Recentrer (panneau Mac)
 
 - Une ligne « Position » dans la section Caméra, entre Suivi IA et Vie privée, avec un bouton **Recentrer** (« Recenter » en anglais). C'est la maquette montrée le 07/12.
-- Effet : réveil si l'état lu est 3, puis recentrage (comme au § 4, étapes 1 et 2), même suivi IA activé. Le suivi reprend ensuite la personne, en 1 à 4 s d'après le spike.
+- Effet : réveil si l'état lu est 3, puis recentrage (comme au § 4, étapes 1 et 2), même suivi IA activé. Le suivi reprend ensuite la personne, en 1 à 4 s d'après le spike. Avec le SDK, un état illisible ne recentre pas à l'aveugle : le bouton répond « La caméra n'a pas pu être recentrée ». Sans SDK, repli sur la position absolue UVC.
 - Grisé pendant la vie privée, caméra absente ou ptzd arrêté. Refusé aussi (« Vie privée active ») tant que le gardien n'a pas le droit d'agir : caméra peut-être en mode natif, vérification de la position rétablie.
 - Nouveau message du protocole `recenter`, accepté des clients authentifiés : l'app iOS pourra s'en servir plus tard.
 
@@ -95,7 +95,7 @@ Ses ordres (lecture, réveil, recentrage) passent par la file de l'utilitaire, a
 |---|---|---|
 | Un recentrage contre un geste volontaire vers le bas (≥ 80°). | Supposé, rare. | 5 s de silence après tout ordre de position ; seuil à 80°, au-delà de toute prise de vue utile. |
 | Le gardien et la vie privée se marchent dessus. | Supposé. | Le gardien ne fait rien dès que la vie privée est voulue ou en bascule ; ses ordres passent par la même file de l'utilitaire. |
-| Le signal macOS « caméra utilisée » n'est pas lisible depuis ptzd. | Supposé. | Mesuré au début du prototype ; sans lui, les relectures à 10 s suffisent. |
+| Le signal macOS « caméra utilisée » n'est pas lisible depuis ptzd. | Écarté : lisible sans accès caméra (mesuré le 07/12, § 2). | Sans lui (illisible), les relectures à 10 s suffisent et la caméra peut dormir. |
 | `gimbalRstPosR` change le zoom. | Écarté au banc du 07/12 : zoom inchangé. | Aucune. |
 
 ## 9. Banc (avec Djoko)

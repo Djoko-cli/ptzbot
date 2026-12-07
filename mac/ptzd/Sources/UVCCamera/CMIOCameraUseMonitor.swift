@@ -7,7 +7,8 @@ import PTZCore
 /// accès caméra : mesuré le 07/12 depuis un processus sans autorisation (spec caméra coincée § 2).
 ///
 /// Suit la liste des appareils (branchement) et la propriété de la Tiny 2, sur la file principale ; une relecture toutes
-/// les `pollInterval` secondes couvre un écouteur qui ne serait pas appelé.
+/// les `pollInterval` secondes couvre un écouteur qui ne serait pas appelé. Minuterie GCD sur la file principale : ptzd
+/// tourne sous `dispatchMain()`, sans boucle d'exécution, où un `Timer` ne se déclencherait jamais.
 @MainActor
 public final class CMIOCameraUseMonitor: CameraUseMonitor {
     /// Relecture de secours.
@@ -20,7 +21,7 @@ public final class CMIOCameraUseMonitor: CameraUseMonitor {
     private var device: CMIOObjectID?
     private var deviceListener: CMIOObjectPropertyListenerBlock?
     private var listListener: CMIOObjectPropertyListenerBlock?
-    private var timer: Timer?
+    private var timer: (any DispatchSourceTimer)?
 
     public init(vendorID: UInt16 = UVCCamera.tiny2VendorID, productID: UInt16 = UVCCamera.tiny2ProductID) {
         modelMarker = "VendorID_\(vendorID) ProductID_\(productID)"
@@ -35,9 +36,13 @@ public final class CMIOCameraUseMonitor: CameraUseMonitor {
         }
         listListener = block
         CMIOObjectAddPropertyListenerBlock(CMIOObjectID(kCMIOObjectSystemObject), &address, DispatchQueue.main, block)
-        timer = Timer.scheduledTimer(withTimeInterval: Self.pollInterval, repeats: true) { [weak self] _ in
+        let source = DispatchSource.makeTimerSource(queue: .main)
+        source.schedule(deadline: .now() + Self.pollInterval, repeating: Self.pollInterval)
+        source.setEventHandler { [weak self] in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        source.resume()
+        timer = source
         resolve()
     }
 

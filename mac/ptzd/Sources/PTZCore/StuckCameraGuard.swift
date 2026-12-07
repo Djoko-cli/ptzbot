@@ -178,9 +178,11 @@ public final class StuckCameraGuard {
         recenterUnsupported = false
     }
 
-    /// Le Mac sort de veille : la session de l'utilitaire repart neuve, l'intervention en cours ne vaut plus.
+    /// Le Mac sort de veille : la session de l'utilitaire repart neuve, l'intervention en cours ne vaut plus, et la limite
+    /// d'une intervention par `checkInterval` repart de zéro (ce qui précédait la veille ne compte plus).
     public func systemWoke() {
         abandon()
+        lastIntervention = nil
         check(reason: "sortie de veille du Mac")
     }
 
@@ -210,8 +212,9 @@ public final class StuckCameraGuard {
                 // Vie privée voulue entre-temps, ou caméra débranchée : rien ne part.
                 stopped(.button(client))
             case let .failed(result, pitch):
-                log("Recentrer : état illisible (\(result)\(pitch.map { ", inclinaison \(Self.degrees($0))" } ?? "")) ; repli UVC.")
-                recenterByUVC(origin: .button(client))
+                // L'état ne se lit pas : la caméra peut dormir ou redémarrer, aucun ordre de position à l'aveugle (un seul
+                // pilote, relecture finale Mi2). Sans SDK du tout, le repli UVC reste la seule voie (plus haut).
+                failed(.button(client), "état illisible (\(result)\(pitch.map { ", inclinaison \(Self.degrees($0))" } ?? "")), rien n'est envoyé")
             }
         }
         return nil

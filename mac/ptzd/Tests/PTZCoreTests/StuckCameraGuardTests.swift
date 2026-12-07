@@ -566,6 +566,48 @@ struct StuckCameraGuardTests {
         #expect(lines(containing: "commence à utiliser").isEmpty)
     }
 
+    @Test("Sortie de veille du Mac : l'intervention en cours est abandonnée, et une lecture part tout de suite")
+    func systemWokeAbandonsThenReads() {
+        asleep()
+        runner.autoReads = true
+        let stuck = makeGuard(inUse: true)
+        scheduler.advance(by: StuckCameraGuard.checkInterval)
+        #expect(runner.inFlight == .privacy(false))
+        stuck.systemWoke()
+        // Le réveil d'avant la veille répond : sa réponse est écartée, aucune relecture ne le suit.
+        runner.answer(.privacy(false), effect: false)
+        #expect(lines(containing: "sortie de veille du Mac) : caméra endormie").count == 1)
+        #expect(runner.inFlight == .privacy(false))
+        #expect(runner.statusReads == 2)
+    }
+
+    @Test("obsbot-ai mis à jour : le recentrage par l'utilitaire est retenté après un « ordre inconnu »")
+    func utilityUpdatedRetriesRecenter() {
+        camera.position = PanTiltPosition(pan: 12, tilt: -85)
+        runner.autoReads = true
+        let stuck = makeGuard(inUse: false)
+        scheduler.advance(by: StuckCameraGuard.checkInterval)
+        runner.answer(.recenter, .unknownOrder)
+        scheduler.advance(by: PTZController.settleDelay)
+        stuck.utilityUpdated()
+        camera.position = PanTiltPosition(pan: 12, tilt: -85)
+        scheduler.advance(by: StuckCameraGuard.checkInterval)
+        #expect(runner.recenters == 2)
+        #expect(camera.absoluteCommands.count == 1)
+    }
+
+    @Test("Bouton avec le SDK, état illisible : aucun ordre UVC à l'aveugle, une erreur au client")
+    func buttonUnreadableStateSendsNothing() {
+        camera.position = PanTiltPosition(pan: 30, tilt: -20)
+        runner.stateUnreadable = true
+        runner.autoReads = true
+        let stuck = makeGuard(inUse: true)
+        _ = stuck.requestRecenter(from: 7)
+        #expect(camera.absoluteCommands.isEmpty)
+        #expect(runner.recenters == 0)
+        #expect(hooks.errors == ["7 uvcFailed \(RecenterFailureText.failed)"])
+    }
+
     @Test("m1 : la note s'efface quand plus personne ne se sert de la caméra")
     func noteClearsWhenUnused() {
         asleep()
