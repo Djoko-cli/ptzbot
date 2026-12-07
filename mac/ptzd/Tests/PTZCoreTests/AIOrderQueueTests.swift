@@ -172,8 +172,8 @@ struct AIOrderQueueTests {
         #expect(runner.orders.isEmpty)
         #expect(runner.trackingReads == 0)
         #expect(results.values == [
-            #"relancé launchFailed("ordre de fond du suivi IA écarté")"#,
-            #"lu failed(PTZCore.AIResult.launchFailed("ordre de fond du suivi IA écarté"))"#,
+            #"relancé launchFailed("ordre de fond écarté")"#,
+            #"lu failed(PTZCore.AIResult.launchFailed("ordre de fond écarté"))"#,
         ])
     }
 

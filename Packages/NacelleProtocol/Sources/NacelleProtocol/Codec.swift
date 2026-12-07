@@ -83,6 +83,8 @@ extension ClientMessage: Codable {
             self = .aiUpdated
         case "autoExposure":
             self = .autoExposure(on: try container.decode(Bool.self, forKey: .on))
+        case "recenter":
+            self = .recenter
         default:
             throw NacelleProtocolError.unknownType(type)
         }
@@ -142,6 +144,8 @@ extension ClientMessage: Codable {
         case let .autoExposure(on):
             try container.encode("autoExposure", forKey: .type)
             try container.encode(on, forKey: .on)
+        case .recenter:
+            try container.encode("recenter", forKey: .type)
         }
     }
 
@@ -152,7 +156,8 @@ extension ClientMessage: Codable {
 
 extension StateSnapshot: Codable {
     private enum CodingKeys: String, CodingKey {
-        case camera, control, privacy, pan, tilt, zoom, moving, aiTracking, talkback, privacyMode, privacyReason, autoExposure
+        case camera, control, privacy, pan, tilt, zoom, moving, aiTracking, talkback, privacyMode, privacyReason, autoExposure,
+             wakeFailed
     }
 
     public init(from decoder: any Decoder) throws {
@@ -175,7 +180,9 @@ extension StateSnapshot: Codable {
             // De même pour la raison du mode `tilt` : absente ou inconnue, elle se lit nil.
             privacyReason: (try? container.decodeIfPresent(PrivacyReason.self, forKey: .privacyReason)),
             // Absent chez un ptzd d'avant l'exposition automatique, et nil aussi pour une valeur inconnue (spec § 6.11).
-            autoExposure: (try? container.decodeIfPresent(AutoExposure.self, forKey: .autoExposure))
+            autoExposure: (try? container.decodeIfPresent(AutoExposure.self, forKey: .autoExposure)),
+            // Absent chez un ptzd d'avant le gardien, et omis quand il est faux.
+            wakeFailed: (try? container.decodeIfPresent(Bool.self, forKey: .wakeFailed)) ?? false
         )
     }
 
@@ -195,6 +202,10 @@ extension StateSnapshot: Codable {
         try container.encodeIfPresent(privacyMode, forKey: .privacyMode)
         try container.encodeIfPresent(privacyReason, forKey: .privacyReason)
         try container.encodeIfPresent(autoExposure, forKey: .autoExposure)
+        // Omis quand il est faux : un client ancien n'a rien de nouveau à ignorer.
+        if wakeFailed {
+            try container.encode(true, forKey: .wakeFailed)
+        }
     }
 }
 

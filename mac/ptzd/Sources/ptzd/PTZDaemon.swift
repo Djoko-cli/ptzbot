@@ -33,10 +33,11 @@ struct PTZDaemon {
     }()
     static let logger = Logger(subsystem: "io.github.djoko-cli.obsbot-nacelle", category: "ptzd")
 
-    /// Une ligne dans le journal système et sur la sortie standard (redirigée par launchd).
+    /// Une ligne dans le journal système et sur la sortie standard (redirigée par PTZBot vers ptzd.log), précédée de
+    /// l'heure locale (spec caméra coincée § 6) ; le journal système date déjà ses lignes.
     nonisolated static func write(_ line: String) {
         logger.log("\(line, privacy: .public)")
-        FileHandle.standardOutput.write(Data((line + "\n").utf8))
+        FileHandle.standardOutput.write(Data((LogTimestamp.line(line) + "\n").utf8))
     }
 
     @MainActor
@@ -131,6 +132,9 @@ struct PTZDaemon {
             log: log
         )
         camera.onPresenceChange = { controller.cameraPresenceChanged($0) }
+        // « Une app utilise la caméra », lu par CoreMediaIO sans accès caméra : pour le gardien (spec caméra coincée § 4).
+        let cameraUse = CMIOCameraUseMonitor()
+        controller.setCameraUse(cameraUse)
         guard let relay = Go2rtcRelay(api: config.go2rtcAPI, stream: config.streamName) else {
             log("go2rtcAPI invalide : \(config.go2rtcAPI)")
             exit(78)
@@ -174,6 +178,7 @@ struct PTZDaemon {
         let wakeWatcher = SystemWakeWatcher { controller.systemWoke() }
 
         log("ptzd démarre.")
+        cameraUse.start()
         camera.startWatching()
         if !camera.isAttached {
             // Une caméra absente au démarrage, puis branchée, sort d'une mise sous tension (pas du mode natif de PTZBot).
@@ -182,7 +187,7 @@ struct PTZDaemon {
         server.start()
         talkbackWatcher.start()
         wakeWatcher.start()
-        withExtendedLifetime((camera, controller, server, parentWatcher, serviceLock, voiceSink, talkbackWatcher, wakeWatcher)) {
+        withExtendedLifetime((camera, cameraUse, controller, server, parentWatcher, serviceLock, voiceSink, talkbackWatcher, wakeWatcher)) {
             dispatchMain()
         }
     }

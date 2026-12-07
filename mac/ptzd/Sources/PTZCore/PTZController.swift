@@ -39,6 +39,8 @@ public final class PTZController {
     private let exposure: ExposureReconciler
     /// Le suivi IA retenu et relu (spec § 6.4 bis).
     private let tracking: TrackingReconciler
+    /// Le gardien de la caméra coincée tête baissée (spec caméra coincée § 4).
+    private let stuck: StuckCameraGuard
     private let log: LogSink
     private var lastControl: ControlState = .idle
     /// Retour audio de talkd, lu par `TalkbackWatcher` (spec parler § 5).
@@ -82,6 +84,8 @@ public final class PTZController {
         self.exposure = exposure
         let tracking = TrackingReconciler(control: control, queue: queue, scheduler: scheduler, store: store, log: log)
         self.tracking = tracking
+        let stuck = StuckCameraGuard(camera: camera, queue: queue, scheduler: scheduler, log: log)
+        self.stuck = stuck
         snapshot = StateSnapshot(
             camera: camera.isPresent ? .connected : .absent,
             control: .idle,
@@ -90,7 +94,8 @@ public final class PTZController {
             moving: false,
             privacyMode: privacy.mode,
             privacyReason: privacy.reason,
-            autoExposure: exposure.published
+            autoExposure: exposure.published,
+            wakeFailed: stuck.wakeFailed
         )
         motion.onChange = { [weak self] in self?.publish() }
         zoom.onChange = { [weak self] in self?.publish() }
@@ -111,6 +116,32 @@ public final class PTZController {
         }
         // Il reprend une fois la position d'avant la vie privée rétablie, jamais pendant sa vérification.
         privacy.onPositionRestored = { [weak self] in self?.positionRestored() }
+        // Le gardien ne fait rien pendant la vie privée (voulue, en cours, caméra peut-être en mode natif, vérification de la
+        // position rétablie) : le réconciliateur de la vie privée reste seul maître (spec caméra coincée § 4).
+        stuck.canAct = { [weak self] in self?.privacy.allowsTracking ?? false }
+        stuck.trackingWanted = { [weak self] in self?.tracking.wanted ?? false }
+        stuck.onTrackingStuck = { [weak self] reason in self?.tracking.reapply(reason: reason, readFirst: true) }
+        stuck.onMoved = { [weak self] in
+            self?.motion.refreshPosition()
+            self?.zoom.refresh()
+        }
+        stuck.onChange = { [weak self] in self?.publish() }
+        stuck.onClientError = { [weak self] in self?.onClientError?($0, $1, $2) }
+    }
+
+    /// Le signal macOS « une app utilise la caméra » (CoreMediaIO), pour le gardien (spec caméra coincée § 4). Il arme le
+    /// gardien : sa relecture périodique démarre si l'utilitaire est gardé chaud.
+    public func setCameraUse(_ monitor: any CameraUseMonitor) {
+        stuck.cameraUse = monitor
+        if camera.isPresent, ai.keepsWarm, ai.supportsNativePrivacy {
+            stuck.start()
+        }
+    }
+
+    /// Nombre d'iPhone connectés (clients authentifiés hors du Mac) : ils montrent l'image, la caméra sert. Une hausse
+    /// fait relire l'état par le gardien.
+    public func remoteClientsChanged(_ count: Int) {
+        stuck.remoteClients = count
     }
 
     /// Le retour audio devient prêt ou indisponible : l'état est rediffusé si la valeur change.
@@ -137,6 +168,8 @@ public final class PTZController {
         if camera.isPresent {
             ai.prewarm()
         }
+        // Le gardien lit l'état par l'utilitaire gardé chaud : sa relecture périodique démarre avec lui.
+        stuck.start()
         if warmCheck == nil {
             warmCheck = scheduler.schedule(after: Self.warmCheckInterval) { [weak self] in
                 self?.warmCheck = nil
@@ -150,6 +183,7 @@ public final class PTZController {
     public func clientConnected() {
         keepAIWarm()
         privacy.refreshRealState()
+        stuck.check(reason: "connexion d'un client")
     }
 
     /// Le Mac sort de veille : la caméra a pu être réveillée pendant ce temps ; même relecture qu'à une connexion. Un
@@ -171,6 +205,7 @@ public final class PTZController {
         // Le bus USB a pu dormir : l'état réel est lu d'abord (sur une caméra qui suit encore, un « on » superflu est
         // évité), le suivi voulu relancé s'il est lu coupé (sans effet pendant la vie privée ni sa vérification).
         tracking.reapply(reason: "sortie de veille du Mac", readFirst: true)
+        stuck.systemWoke()
     }
 
     /// ptzd démarre sans voir la caméra : son prochain branchement est une mise sous tension, pas un redémarrage de ptzd
@@ -186,6 +221,7 @@ public final class PTZController {
         privacy.abandonSession()
         exposure.abandonSession()
         tracking.abandonSession()
+        stuck.utilityUpdated()
         control.reset()
         lastControl = control.state
         keepAIWarm()
@@ -215,6 +251,7 @@ public final class PTZController {
             // Un simple arrêt (0, 0) n'est pas un mouvement : il ne coupe pas le suivi et n'interrompt pas la vérification de
             // la position rétablie, dont la fin fait reprendre le suivi.
             if pan != 0 || tilt != 0 {
+                stuck.positionOrdered()
                 if control.mayBeTracking {
                     control.take()
                 }
@@ -226,7 +263,18 @@ public final class PTZController {
             if let refusal = refusal() {
                 return refusal
             }
+            stuck.positionOrdered()
             return attempt { try zoom.set(value) }
+        case .recenter:
+            // Réveil si la caméra dort, puis recentrage, même suivi IA activé (spec caméra coincée § 5). Refusé aussi
+            // pendant une entrée en cours, une caméra peut-être en mode natif ou la vérification de la position rétablie.
+            if let refusal = refusal() {
+                return refusal
+            }
+            guard privacy.allowsTracking else {
+                return (.privacyActive, "Vie privée active : commande refusée.")
+            }
+            return stuck.requestRecenter(from: client)
         case let .privacy(on):
             guard camera.isPresent else {
                 return (.cameraAbsent, "Caméra débranchée.")
@@ -235,6 +283,8 @@ public final class PTZController {
                 // La vie privée passe avant l'exposition : ses ordres en file sont jetés, un ordre déjà parti va à son
                 // terme (l'entrée prend alors le repli, −70° d'abord), et rien d'autre ne part à la caméra.
                 exposure.abandonSession()
+                // De même pour une intervention du gardien : plus aucun ordre, repli UVC compris (spec caméra coincée § 4).
+                stuck.privacyRequested()
             }
             return privacy.request(on: on, from: client)
         case let .autoExposure(on):
@@ -293,6 +343,7 @@ public final class PTZController {
             zoom.reset()
         }
         privacy.cameraPresenceChanged(present)
+        stuck.cameraPresenceChanged(present)
         if present {
             // La caméra a pu oublier le mode automatique en redémarrant : l'exposition voulue est réappliquée.
             exposure.reapply(reason: "caméra branchée")
@@ -361,7 +412,8 @@ public final class PTZController {
             talkback: talkback,
             privacyMode: privacy.mode,
             privacyReason: privacy.reason,
-            autoExposure: exposure.published
+            autoExposure: exposure.published,
+            wakeFailed: stuck.wakeFailed
         )
         guard next != snapshot else { return }
         snapshot = next

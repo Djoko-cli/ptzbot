@@ -40,6 +40,9 @@ public enum ClientMessage: Equatable, Sendable {
     /// Active (true) ou désactive (false) l'exposition automatique de la caméra ; désactivée, la caméra revient au réglage
     /// d'avant l'activation (spec § 6.11).
     case autoExposure(on: Bool)
+    /// Réveille la caméra si elle dort, puis remet la nacelle au centre, 0°/0° (bouton « Recentrer », spec caméra coincée
+    /// § 5). Refusé pendant la vie privée et caméra absente.
+    case recenter
 }
 
 /// Présence de la caméra côté Mac.
@@ -184,6 +187,13 @@ public enum PrivacyFailureText {
     public static let exitNeedsUpdate = "La vie privée n'a pas pu être levée : obsbot-ai n'est pas à jour."
 }
 
+/// Le message `uvcFailed` du bouton « Recentrer » (spec caméra coincée § 5). ptzd l'envoie tel quel ; les apps le
+/// reconnaissent par ce texte partagé pour montrer leur propre traduction (comme `AIFailureText`).
+public enum RecenterFailureText {
+    /// Ni le réveil ni le recentrage n'ont été constatés.
+    public static let failed = "La caméra n'a pas pu être recentrée."
+}
+
 /// Les messages `uvcFailed` de l'exposition automatique (spec § 6.11). ptzd les envoie tels quels ; les apps les
 /// reconnaissent par ces textes partagés pour montrer leur propre traduction (comme `AIFailureText`).
 public enum ExposureFailureText {
@@ -220,6 +230,9 @@ public struct StateSnapshot: Equatable, Sendable {
     public var talkback: TalkbackAvailability
     /// Exposition automatique voulue ; nil chez un ptzd d'avant ce champ (spec § 6.11).
     public var autoExposure: AutoExposure?
+    /// Le gardien de ptzd n'arrive plus à réveiller la caméra (deux échecs de suite) : à débrancher et rebrancher (spec
+    /// caméra coincée § 4). Faux chez un ptzd d'avant ce champ.
+    public var wakeFailed: Bool
 
     public init(
         camera: CameraPresence,
@@ -233,7 +246,8 @@ public struct StateSnapshot: Equatable, Sendable {
         talkback: TalkbackAvailability = .unavailable,
         privacyMode: PrivacyMode? = nil,
         privacyReason: PrivacyReason? = nil,
-        autoExposure: AutoExposure? = nil
+        autoExposure: AutoExposure? = nil,
+        wakeFailed: Bool = false
     ) {
         self.camera = camera
         self.control = control
@@ -247,6 +261,7 @@ public struct StateSnapshot: Equatable, Sendable {
         self.privacyMode = privacyMode
         self.privacyReason = privacyReason
         self.autoExposure = autoExposure
+        self.wakeFailed = wakeFailed
     }
 }
 

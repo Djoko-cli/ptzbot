@@ -5,7 +5,7 @@ import Foundation
 /// spec § 6.9), il reste chargé tant que ptzd tourne et n'est arrêté que par une réinitialisation, une mise à jour ou un
 /// incident, après quoi ptzd le relance (`prewarm`).
 ///
-/// Protocole : un ordre par ligne (`on`, `off`, `tracking status`, `privacy on`, `privacy off`, `privacy status`, `exposure status` ou
+/// Protocole : un ordre par ligne (`on`, `off`, `tracking status`, `privacy on`, `privacy off`, `privacy status`, `recenter`, `exposure status` ou
 /// `exposure set <obturation> <auto|manual>`) sur l'entrée de
 /// l'utilitaire. Sur sa sortie, les lignes préfixées par `obsbot-ai: ` sont des réponses (`ready` une fois le SDK prêt,
 /// puis `ok`, `ok <on|off|switching>` pour `tracking status`, `ok <état> [<inclinaison>]` pour `privacy status`, `ok <obturation> <auto|manual>` pour `exposure status`, ou
@@ -155,6 +155,10 @@ public final class ResidentAIRunner: AIRunner {
 
     public func runPrivacy(on: Bool, completion: @escaping @MainActor @Sendable (AIResult) -> Void) {
         submit(.privacy(on: on)) { completion(Self.result(of: $0)) }
+    }
+
+    public func recenter(completion: @escaping @MainActor @Sendable (AIResult) -> Void) {
+        submit(.recenter) { completion(Self.result(of: $0)) }
     }
 
     /// `tracking status` : « ok on », « ok off » ou « ok switching ». Un autre mot est un échec, jamais un mode deviné.
