@@ -218,6 +218,33 @@ struct Go2RTCSupervisorTests {
         #expect(launcher.launched.count == 1)
     }
 
+    @Test("Veille pendant l'échec « absente » : completion tout de suite, en pause ; l'appareil revient au réveil sombre, rien ne part ; le vrai réveil relance",
+          arguments: [Go2RTCBlock.cameraMissing, .microphoneMissing])
+    func pauseForSleepWhileDeviceMissing(_ block: Go2RTCBlock) async throws {
+        preparer.result = .blocked(block)
+        let supervisor = makeSupervisor()
+        await started(supervisor)
+        for _ in 0 ..< Go2RTCSupervisor.deviceRetries {
+            scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+            await supervisor.waitForPreparation()
+        }
+        #expect(supervisor.state == .failed(.blocked(block)))
+        var done = 0
+        supervisor.pauseForSleep { done += 1 }
+        #expect(done == 1, "rien à arrêter : la veille part tout de suite")
+        #expect(!supervisor.needsStopBeforeSleep)
+        #expect(supervisor.isPausedForSleep, "sans pause, le retour de la caméra au réveil sombre relancerait go2rtc écrans éteints")
+        let prepared = preparer.prepared.count
+        preparer.result = .ready(FakePreparer.readyLaunch)
+        #expect(!supervisor.captureDeviceConnected())
+        #expect(supervisor.state == .failed(.blocked(block)))
+        #expect(preparer.prepared.count == prepared)
+        #expect(supervisor.resumeAfterSleep() == .relaunched)
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == .running)
+        #expect(launcher.launched.count == 1)
+    }
+
     @Test("Port pris puis caméra absente : chaque attente a son propre compte d'essais")
     func portThenDeviceRetries() async throws {
         preparer.queued = Array(repeating: .blocked(.portBusy(8554)), count: Go2RTCSupervisor.portRetries)

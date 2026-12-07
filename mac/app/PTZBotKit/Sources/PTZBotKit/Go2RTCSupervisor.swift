@@ -267,9 +267,14 @@ public final class Go2RTCSupervisor {
     /// Le Mac annonce sa veille : go2rtc s'arrête en douceur, comme avec `stop`, et ne repart qu'à `resumeAfterSleep()`.
     /// Sans cela, ses ffmpeg de capture, qui ne répondent jamais à l'annonce, retardent la veille de 30 s (spec B3 § 15).
     /// `completion` quand le gardien est sorti ; tout de suite, sans pause et sans changer l'état, s'il n'y a rien à
-    /// arrêter (arrêté, en échec, interrupteur éteint, ou l'app se termine).
+    /// arrêter (arrêté, en échec, interrupteur éteint, ou l'app se termine). En échec « absente », tout de suite aussi,
+    /// mais en pause : la caméra qui revient sur le bus pendant un réveil sombre ne relance pas go2rtc écrans éteints
+    /// (`captureDeviceConnected`) ; le vrai réveil le relance.
     public func pauseForSleep(completion: @escaping @MainActor () -> Void) {
         guard needsStopBeforeSleep else {
+            if waitsForDevice {
+                isPausedForSleep = true
+            }
             completion()
             return
         }
@@ -285,9 +290,9 @@ public final class Go2RTCSupervisor {
         isPausedForSleep = false
         guard !quitting else { return .quitting }
         // Un échec pendant la pause reste un échec, comme hors pause : relancer ici doublerait les captures d'un gardien
-        // peut-être encore vivant. C'est le seul échec possible pendant la pause (gardien qui ne s'arrête pas) : la
-        // préparation et le lancement n'y ont pas lieu.
-        if case .failed = state { return .failed }
+        // peut-être encore vivant (gardien qui ne s'arrête pas ; la préparation et le lancement n'y ont pas lieu). Sauf
+        // l'échec « absente » d'avant la veille : la caméra revient souvent avec le Mac.
+        if case .failed = state, !waitsForDevice { return .failed }
         guard isEnabled else { return .switchedOff }
         if stopping {
             restartAfterStop = true
@@ -300,12 +305,18 @@ public final class Go2RTCSupervisor {
     /// Un appareil de capture vient d'être branché (`CaptureDeviceWatcher`) : en échec « Caméra OBSBOT absente » ou « Micro
     /// OBSBOT absent », go2rtc repart, avec des essais neufs le temps que l'appareil s'installe ; l'échec n'est plus
     /// définitif quand l'appareil revient après les 30 s d'essais (caméra rallumée bien après PTZBot). Sans effet dans
-    /// tout autre état. Rend vrai si go2rtc repart, pour le journal.
+    /// tout autre état, et pendant la pause de veille (le vrai réveil relance). Rend vrai si go2rtc repart, pour le journal.
     @discardableResult
     public func captureDeviceConnected() -> Bool {
-        guard case let .failed(.blocked(block)) = state, block == .cameraMissing || block == .microphoneMissing else { return false }
+        guard waitsForDevice else { return false }
         start()
         return state == .starting
+    }
+
+    /// En échec « Caméra OBSBOT absente » ou « Micro OBSBOT absent » : le retour d'un appareil peut le relancer.
+    private var waitsForDevice: Bool {
+        guard case let .failed(.blocked(block)) = state else { return false }
+        return block == .cameraMissing || block == .microphoneMissing
     }
 
     /// Attend la fin de la préparation en cours (tests).
