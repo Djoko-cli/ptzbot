@@ -32,7 +32,7 @@ Voulu :
 | Lire l'état et l'angle (`privacy status` d'obsbot-ai) prend 1 à 5 ms pour l'état, 50 à 100 ms pour l'angle, et ne réveille pas la caméra. | Constaté le 19/10. |
 | go2rtc précharge le flux (`preload:` dans le yaml de PTZBot) : tant qu'il tourne, la caméra est ouverte en continu. | Constaté dans `Go2RTCConfig.swift`. |
 | La cause de la panne réelle (état lu, angles, ce qui précède) n'est pas connue. Pistes : une veille du Mac (go2rtc arrêté avant la veille depuis la 1.2.1), une position de départ penchée, une veille longue. | Supposé. Le journal de ptzd n'a pas d'heures. |
-| macOS signale qu'une app utilise la caméra (`kCMIODevicePropertyDeviceIsRunningSomewhere`), sans accès caméra pour ptzd. | Supposé, à mesurer au début du prototype. |
+| macOS signale qu'une app utilise la caméra (`kCMIODevicePropertyDeviceIsRunningSomewhere`), sans accès caméra pour ptzd. | Constaté le 07/12 : lu depuis un processus sans accès caméra, 0 puis 1 puis 0 autour d'une capture de la caméra intégrée (témoin, sans mouvement de la Tiny 2). La Tiny 2 se reconnaît par son identifiant de modèle (VendorID 13668, ProductID 65272). |
 
 Comme la cause est inconnue, le gardien juge **l'état constaté** de la caméra, pas un scénario.
 
@@ -50,7 +50,9 @@ Comme la cause est inconnue, le gardien juge **l'état constaté** de la caméra
   - à la connexion d'un client (iPhone ou panneau) ;
   - au réveil du Mac ;
   - au branchement de la caméra ;
-  - quand une app commence à utiliser la caméra, si macOS le signale (utile quand go2rtc est éteint).
+- **3 s** après qu'une app commence à utiliser la caméra (utile quand go2rtc est éteint). *Arbitrage du prototype* : le délai laisse la caméra se réveiller d'elle-même, comme elle le fait en moins de 3 s ; la ligne du journal dit alors si elle l'a fait, au lieu d'attribuer chaque réveil au gardien.
+
+Ses ordres (lecture, réveil, recentrage) passent par la file de l'utilitaire, au rang de la vie privée et dans l'ordre d'arrivée, avec une condition relue au moment de partir. Une entrée en vie privée attend au pire un de ces ordres, puis garde le chemin rapide (`privacy on`, ordre natif) : le réveil et le recentrage rendent la main tout de suite et la caméra bouge ensuite d'elle-même (durées à mesurer au banc). Le repli à −70° par UVC n'est jamais pris pendant un ordre du gardien, car il partirait pendant que la caméra se réveille ou remonte d'elle-même. Une demande de vie privée arrête l'intervention en cours, et le repli UVC du recentrage relit la vie privée avant chaque envoi. Une intervention sans réponse est relâchée après 30 s. Le gardien est armé par le signal d'usage de macOS, que ptzd lui donne toujours au démarrage.
 
 **Quand il ne lit pas et n'agit pas** :
 - la vie privée est voulue ou en cours de bascule (le réconciliateur de la vie privée reste seul maître) ;
@@ -58,13 +60,13 @@ Comme la cause est inconnue, le gardien juge **l'état constaté** de la caméra
 - l'utilitaire n'est pas prêt (pas de SDK, mise à jour) : le bouton reste possible par UVC, voir § 5.
 
 **Ce qu'il juge** :
-- **endormie** : état 3, alors que quelqu'un se sert de la caméra (go2rtc activé, un client connecté, ou une app qui l'utilise). Sans aucun usage, elle peut dormir : rien n'est fait ;
+- **endormie** : état 3, alors que quelqu'un se sert de la caméra (go2rtc activé, un client connecté, ou une app qui l'utilise). Sans aucun usage, elle peut dormir : rien n'est fait. *Arbitrage du prototype* : « go2rtc activé » se lit par le même signal macOS (son ffmpeg garde la caméra ouverte), et « un client connecté » ne compte que les iPhone, car la connexion du panneau reste toujours ouverte. Un signal macOS illisible compte comme « personne » : la caméra peut dormir ;
 - **coincée éveillée** : état 1 et tangage ≥ 80° (la pose de veille), hors de tout ordre récent.
 
 **Ce qu'il fait** :
 1. Endormie : réveil (`Run`, l'ordre déjà utilisé par la sortie de vie privée). Relecture à 3 s.
-2. Toujours en pose de veille (≥ 80°) et suivi IA coupé : recentrage. Suivi IA activé : la réapplication du suivi existante fait le reste, sans recentrage.
-3. Au plus une intervention par période de 10 s. Deux échecs de suite : une note dans le panneau, « La caméra ne se réveille pas : débranchez-la et rebranchez-la. » (en anglais et en français). La note s'efface au premier succès.
+2. Toujours en pose de veille (≥ 80°) et suivi IA coupé : recentrage. Suivi IA activé : la réapplication du suivi existante fait le reste, sans recentrage. *Arbitrage de la relecture* : si la caméra est encore dans la pose de veille à l'intervention suivante, le gardien recentre quand même ; le suivi reprend ensuite la personne, comme après le bouton.
+3. Au plus une intervention par période de 10 s (comptée du début de la lecture). Deux échecs de suite : une note dans le panneau, « La caméra ne se réveille pas : débranchez-la et rebranchez-la. » (en anglais et en français). La note s'efface au premier succès, au rebranchement, ou quand plus personne ne se sert de la caméra.
 
 **Recentrage** : nouvel ordre `recenter` d'obsbot-ai (`gimbalRstPosR`). Sans SDK, repli sur la position absolue UVC 0°/0°, avec la vérification existante du pilote de mouvement. Le zoom n'est pas touché ; à vérifier au banc, car `gimbalRstPosR` pourrait le changer.
 
@@ -72,13 +74,13 @@ Comme la cause est inconnue, le gardien juge **l'état constaté** de la caméra
 
 - Une ligne « Position » dans la section Caméra, entre Suivi IA et Vie privée, avec un bouton **Recentrer** (« Recenter » en anglais). C'est la maquette montrée le 07/12.
 - Effet : réveil si l'état lu est 3, puis recentrage (comme au § 4, étapes 1 et 2), même suivi IA activé. Le suivi reprend ensuite la personne, en 1 à 4 s d'après le spike.
-- Grisé pendant la vie privée, caméra absente ou ptzd arrêté.
+- Grisé pendant la vie privée, caméra absente ou ptzd arrêté. Refusé aussi (« Vie privée active ») tant que le gardien n'a pas le droit d'agir : caméra peut-être en mode natif, vérification de la position rétablie.
 - Nouveau message du protocole `recenter`, accepté des clients authentifiés : l'app iOS pourra s'en servir plus tard.
 
 ## 6. Journal horodaté
 
 - Chaque ligne de `ptzd.log` commence par l'heure locale (`2026-12-07 00:30:51`).
-- Chaque intervention du gardien écrit une ligne : ce qui l'a déclenchée, l'état et les angles lus avant, l'ordre, puis l'état et les angles relus après.
+- Chaque intervention du gardien écrit une ligne : ce qui l'a déclenchée, l'état et les angles lus avant, l'ordre, puis l'état et les angles relus après. Ces lignes commencent par « Gardien caméra », pour ne pas se confondre avec le gardien de go2rtc. Les relectures sans histoire n'écrivent rien ; un changement de verdict (endormie sans usage, état illisible, de nouveau éveillée) écrit une ligne, de même que le début et la fin d'un usage de la caméra.
 - Aucune donnée réelle dans ces lignes : ni adresse, ni numéro de série.
 
 ## 7. Hors champ
@@ -94,7 +96,7 @@ Comme la cause est inconnue, le gardien juge **l'état constaté** de la caméra
 | Un recentrage contre un geste volontaire vers le bas (≥ 80°). | Supposé, rare. | 5 s de silence après tout ordre de position ; seuil à 80°, au-delà de toute prise de vue utile. |
 | Le gardien et la vie privée se marchent dessus. | Supposé. | Le gardien ne fait rien dès que la vie privée est voulue ou en bascule ; ses ordres passent par la même file de l'utilitaire. |
 | Le signal macOS « caméra utilisée » n'est pas lisible depuis ptzd. | Supposé. | Mesuré au début du prototype ; sans lui, les relectures à 10 s suffisent. |
-| `gimbalRstPosR` change le zoom. | Supposé. | Vérifié au banc ; sinon, le zoom est renvoyé après. |
+| `gimbalRstPosR` change le zoom. | Écarté au banc du 07/12 : zoom inchangé. | Aucune. |
 
 ## 9. Banc (avec Djoko)
 
@@ -103,3 +105,18 @@ Comme la cause est inconnue, le gardien juge **l'état constaté** de la caméra
 3. Vie privée activée : aucune intervention pendant 2 minutes.
 4. Bouton Recentrer, suivi coupé puis activé.
 5. Mac en veille 10 minutes, réveil, puis FaceTime : image utilisable en 10 s au plus.
+
+## 10. Résultats du banc (07/12/2026, 14 h 31 à 14 h 56, avec Djoko)
+
+Version de banc construite depuis la branche, PTZBot de l'utilisateur quittée. Pas de veille du Mac (d'autres travaux le gardaient éveillé) ; pas d'ordre SDK hors de ptzd.
+
+| Passage | Résultat |
+|---|---|
+| Témoins | Journal horodaté ; signal « une app utilise la caméra » à 1 avec go2rtc (préchargement), 0 sans ; obsbot-ai recompilé, `recenter` connu. |
+| 1 (variante : go2rtc coupé, caméra endormie seule, puis un iPhone se connecte) | Sommeil propre vu 2 min après l'arrêt du flux (85°) ; réveil par le gardien dans la seconde de la connexion, relu éveillée 3 s après. |
+| 2 (éveillée tête baissée) | Non vérifié au banc : pose impossible à commander (UVC ±70°). Couvert par les tests. |
+| 3 (vie privée 2 min) | Aucune lecture ni aucun ordre du gardien. |
+| 4 (bouton, suivi coupé puis actif) | Recentrage en moins d'une seconde, relu à 0° ; zoom inchangé (le risque du § 8 est levé) ; le suivi reprend la personne. |
+| 5 (variante : go2rtc coupé, caméra endormie, FaceTime) | Image quasi immédiate : la caméra s'est réveillée seule, le gardien l'a lue éveillée et n'a rien fait. Le déclencheur « sortie de veille du Mac » reste non vérifié au banc (tests seulement). |
+
+**Constat hors phase.** Pendant le banc, la caméra branchée sur le hub USB de l'écran a perdu son alimentation trois fois : trouvée éteinte au début, tombée en vie privée native avec le flux ouvert (puis boucle de redémarrages, arrêtée en quittant PTZBot), et redémarrée 8 s après un réveil, sans aucun ordre de ptzd. Hypothèse, non prouvée : une alimentation trop faible au changement d'état de la caméra. C'est une piste pour la panne d'origine, à diagnostiquer à part ; le journal horodaté en garde la trace.
