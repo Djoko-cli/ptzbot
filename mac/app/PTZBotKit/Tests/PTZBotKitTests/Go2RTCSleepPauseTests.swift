@@ -304,6 +304,40 @@ struct Go2RTCSleepPauseTests {
         #expect(supervisor.state == .running)
     }
 
+    @Test("Veille pendant l'échec « Caméra OBSBOT absente » : acquittée tout de suite, en pause ; la caméra revient au réveil sombre, rien ne part ; écrans allumés, go2rtc repart")
+    func deviceMissingThroughDarkWake() async throws {
+        preparer.result = .blocked(.cameraMissing)
+        let supervisor = makeSupervisor()
+        let pause = makePause(supervisor)
+        supervisor.start()
+        await supervisor.waitForPreparation()
+        for _ in 0 ..< Go2RTCSupervisor.deviceRetries {
+            scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+            await supervisor.waitForPreparation()
+        }
+        #expect(supervisor.state == .failed(.blocked(.cameraMissing)))
+        announceSleep(pause)
+        #expect(around.acknowledgements == 1)
+        #expect(around.lines == [Self.notRunning])
+        #expect(supervisor.isPausedForSleep)
+        around.screensAwake = false
+        pause.systemDidPowerOn()
+        preparer.result = .ready(FakePreparer.readyLaunch)
+        #expect(!supervisor.captureDeviceConnected(), "la caméra revient sur le bus pendant le réveil sombre")
+        scheduler.advance(by: Go2RTCSleepPause.resumeDelay)
+        await supervisor.waitForPreparation()
+        #expect(Array(around.lines.suffix(2)) == [Self.powerOn, Self.darkWake])
+        #expect(launcher.launched.isEmpty)
+        around.screensAwake = true
+        pause.screensDidWake()
+        scheduler.advance(by: Go2RTCSleepPause.resumeDelay)
+        await supervisor.waitForPreparation()
+        #expect(around.lines.last == Self.resumed)
+        #expect(supervisor.state == .running)
+        #expect(launcher.launched.count == 1)
+        #expect(around.acknowledgements == 1)
+    }
+
     @Test("Réveil sombre : rien ne repart, nouvelle vérification toutes les 30 s ; go2rtc repart quand les écrans sont allumés")
     func darkWake() async throws {
         let (supervisor, pause) = await running()

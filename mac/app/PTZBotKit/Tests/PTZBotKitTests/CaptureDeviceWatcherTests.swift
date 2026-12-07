@@ -53,6 +53,22 @@ struct CaptureDeviceWatcherTests {
         #expect(calls == 1)
     }
 
+    /// L'en-tête d'AVFoundation ne dit pas sur quel fil la notification part : l'action, isolée au MainActor, doit tourner
+    /// sur le fil principal même quand elle est publiée ailleurs (sinon `MainActor.assumeIsolated` arrête l'app).
+    @Test("Notification publiée hors du fil principal : l'action tourne quand même sur le fil principal")
+    func notificationFromBackgroundThread() async {
+        let center = NotificationCenter()
+        var onMain: [Bool] = []
+        let watcher = CaptureDeviceWatcher(center: center) { onMain.append(pthread_main_np() != 0) }
+        watcher.start()
+        await Task.detached {
+            #expect(pthread_main_np() == 0, "le témoin publie bien hors du fil principal")
+            center.post(name: AVCaptureDevice.wasConnectedNotification, object: nil)
+        }.value
+        await drainMainQueue()
+        #expect(onMain == [true])
+    }
+
     @Test("L'action de go2rtc : échec « Caméra OBSBOT absente », un appareil se branche, go2rtc repart et le journal le dit ; sinon, aucune ligne")
     func go2rtcAction() async {
         preparer.result = .blocked(.cameraMissing)

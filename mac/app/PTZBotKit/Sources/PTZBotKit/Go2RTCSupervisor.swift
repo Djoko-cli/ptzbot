@@ -97,8 +97,8 @@ public final class Go2RTCSupervisor {
     public private(set) var usesCustomFile = false
     /// Le pid du gardien en cours : go2rtc et ses ffmpeg en descendent (détecteur de coreaudiod).
     public private(set) var gardienPID: pid_t?
-    /// Le Mac va dormir, ou dort : go2rtc est arrêté en attendant le vrai réveil, et `start()` et `restart()` ne lancent
-    /// rien (`pauseForSleep`, `resumeAfterSleep`, spec B3 § 15).
+    /// Le Mac va dormir, ou dort : go2rtc est arrêté (ou en échec « absente ») en attendant le vrai réveil, et `start()`,
+    /// `restart()` et `captureDeviceConnected()` ne lancent rien (`pauseForSleep`, `resumeAfterSleep`, spec B3 § 15).
     public private(set) var isPausedForSleep = false
     /// Le nombre de lancements : la surveillance du journal repart de zéro à chaque nouveau go2rtc.
     public private(set) var launchCount = 0
@@ -255,7 +255,8 @@ public final class Go2RTCSupervisor {
     }
 
     /// Une veille doit d'abord arrêter go2rtc : il démarre, tourne ou attend sa relance, et l'app ne se termine pas.
-    /// Arrêté ou en échec (interrupteur éteint compris), il n'y a rien à arrêter ni à reprendre.
+    /// Arrêté ou en échec (interrupteur éteint compris), il n'y a rien à arrêter ; en échec « absente », la pause est
+    /// armée quand même et le vrai réveil relance (`pauseForSleep`).
     var needsStopBeforeSleep: Bool {
         guard !quitting else { return false }
         switch state {
@@ -304,10 +305,17 @@ public final class Go2RTCSupervisor {
 
     /// Un appareil de capture vient d'être branché (`CaptureDeviceWatcher`) : en échec « Caméra OBSBOT absente » ou « Micro
     /// OBSBOT absent », go2rtc repart, avec des essais neufs le temps que l'appareil s'installe ; l'échec n'est plus
-    /// définitif quand l'appareil revient après les 30 s d'essais (caméra rallumée bien après PTZBot). Sans effet dans
-    /// tout autre état, et pendant la pause de veille (le vrai réveil relance). Rend vrai si go2rtc repart, pour le journal.
+    /// définitif quand l'appareil revient pendant ou après les 30 s d'essais (caméra rallumée bien après PTZBot). Pendant
+    /// les essais, rien n'est relancé mais leur compte repart de zéro : la préparation en cours a pu lire la liste juste
+    /// avant l'arrivée de l'appareil, et si c'était le dernier essai, l'échec serait définitif sans plus aucun signal.
+    /// Sans effet dans tout autre état, et pendant la pause de veille (le vrai réveil relance). Rend vrai si go2rtc
+    /// repart, pour le journal.
     @discardableResult
     public func captureDeviceConnected() -> Bool {
+        if state == .starting {
+            deviceRetriesDone = 0
+            return false
+        }
         guard waitsForDevice else { return false }
         start()
         return state == .starting

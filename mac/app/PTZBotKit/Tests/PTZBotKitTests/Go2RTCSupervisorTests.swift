@@ -218,6 +218,36 @@ struct Go2RTCSupervisorTests {
         #expect(launcher.launched.count == 1)
     }
 
+    /// Relecture finale du 07/12/2026 : la caméra arrive pendant le dernier essai, dont la préparation a lu la liste juste
+    /// avant ; sans essais neufs, l'échec « absente » serait définitif, l'appareil présent et plus aucun signal à venir.
+    @Test("Un appareil se branche pendant le dernier essai, qui l'a manqué : essais neufs, go2rtc part à l'essai suivant",
+          arguments: [Go2RTCBlock.cameraMissing, .microphoneMissing])
+    func deviceConnectedDuringLastRetry(_ block: Go2RTCBlock) async throws {
+        preparer.result = .blocked(block)
+        let supervisor = makeSupervisor()
+        await started(supervisor)
+        for _ in 0 ..< Go2RTCSupervisor.deviceRetries - 1 {
+            scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+            await supervisor.waitForPreparation()
+        }
+        #expect(supervisor.state == .starting)
+        #expect(preparer.prepared.count == Go2RTCSupervisor.deviceRetries, "il reste un seul essai")
+        // Le dernier essai a lu la liste avant l'arrivée de l'appareil ; la notification passe avant sa réponse.
+        preparer.holds = true
+        scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+        let held = await waitUntil { preparer.isHeld }
+        try #require(held)
+        #expect(!supervisor.captureDeviceConnected(), "rien à relancer : go2rtc démarre déjà")
+        preparer.release()
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == .starting, "l'arrivée de l'appareil vaut des essais neufs")
+        preparer.result = .ready(FakePreparer.readyLaunch)
+        scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == .running)
+        #expect(launcher.launched.count == 1)
+    }
+
     @Test("Un appareil se branche pendant les essais ou une relance programmée (caméra puis micro du même OBSBOT) : aucun lancement de plus")
     func deviceConnectedWhileStartingOrRestarting() async throws {
         preparer.queued = [.blocked(.cameraMissing)]
