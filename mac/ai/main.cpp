@@ -23,8 +23,11 @@
 // l'écrit sur la sortie : `on` (suivi d'une personne, ou tout autre mode de suivi actif), `off` (aucun) ou `switching`
 // (bascule en cours : rien à conclure, ptzd relit plus tard). Une valeur hors de l'énumération du SDK est une erreur
 // (code 2), valeur brute au journal. Mêmes codes de sortie que `on` et `off`.
+// obsbot-ai recenter : remet la nacelle au centre, 0°/0° (gimbalRstPosR, constaté le 07/12 : code 0, angles relus à 0°),
+// sans toucher à l'état de la caméra ni au suivi IA. Sert au gardien de ptzd et au bouton « Recentrer » (spec caméra
+// coincée § 4). Mêmes codes de sortie que `on` et `off`.
 // obsbot-ai serve : garde le SDK chargé et lit les ordres `on`, `off`, `tracking status`, `privacy on`, `privacy off`,
-// `privacy status`, `exposure status` ou `exposure set <obturation> <auto|manual>` sur l'entrée, un par ligne ; répond sur la sortie par « obsbot-ai: ready », puis par ordre
+// `privacy status`, `recenter`, `exposure status` ou `exposure set <obturation> <auto|manual>` sur l'entrée, un par ligne ; répond sur la sortie par « obsbot-ai: ready », puis par ordre
 // « obsbot-ai: ok » ou « obsbot-ai: err <code> », avec les codes ci-dessus : 1 (caméra introuvable), 2 (erreur du
 // SDK), 3 (ordre inconnu, d'un ptzd plus récent que cet utilitaire). `privacy status` répond « obsbot-ai: ok run
 // 69.8 » (l'inclinaison absente si elle ne se lit pas) ; si l'état ne se lit pas, « obsbot-ai: err 2 », suivi de
@@ -158,7 +161,7 @@ static std::string describe(const char *state, bool hasPitch, float pitch) {
 
 // Un ordre du mode serve ou du mode à un coup. Les ordres du mode serve s'écrivent « privacy on » ; ceux du mode
 // à un coup « privacy-on » (un seul argument).
-enum class Order { TrackingOn, TrackingOff, TrackingStatus, PrivacyOn, PrivacyOff, PrivacyStatus, ExposureStatus, ExposureSet, Unknown };
+enum class Order { TrackingOn, TrackingOff, TrackingStatus, PrivacyOn, PrivacyOff, PrivacyStatus, Recenter, ExposureStatus, ExposureSet, Unknown };
 
 // Un ordre et ses arguments : l'obturation et le mode de `ExposureSet`.
 struct Command {
@@ -174,6 +177,7 @@ static Order parseOrder(const std::string &text) {
     if (text == "privacy on" || text == "privacy-on") return Order::PrivacyOn;
     if (text == "privacy off" || text == "privacy-off") return Order::PrivacyOff;
     if (text == "privacy status" || text == "privacy-status") return Order::PrivacyStatus;
+    if (text == "recenter") return Order::Recenter;
     if (text == "exposure status" || text == "exposure-status") return Order::ExposureStatus;
     return Order::Unknown;
 }
@@ -280,6 +284,7 @@ static int32_t execute(const std::shared_ptr<Device> &tiny2, const Command &comm
         reading->hasPitch = readPitch(tiny2, &reading->pitch);
         return result;
     }
+    case Order::Recenter: return tiny2->gimbalRstPosR();
     case Order::ExposureStatus: return readExposure(tiny2, reading);
     case Order::ExposureSet: return tiny2->cameraSetExposureAbsolute(command.shutter, command.autoMode);
     case Order::Unknown: break;
@@ -364,7 +369,7 @@ int main(int argc, char **argv) {
     // Le mode à un coup n'accepte que les formes sans espace (« privacy-on », « exposure-set 31 auto » en trois arguments).
     const Command command = parseArguments(argc, argv);
     if (command.order == Order::Unknown) {
-        std::fprintf(stderr, "usage : obsbot-ai on|off|tracking-status|privacy-on|privacy-off|privacy-status|exposure-status|exposure-set <obturation> <auto|manual>|serve\n");
+        std::fprintf(stderr, "usage : obsbot-ai on|off|tracking-status|privacy-on|privacy-off|privacy-status|recenter|exposure-status|exposure-set <obturation> <auto|manual>|serve\n");
         return 3;
     }
     auto tiny2 = findTiny2();
@@ -388,6 +393,7 @@ int main(int argc, char **argv) {
     case Order::TrackingStatus: std::printf("%s\n", reading.tracking); break;
     case Order::PrivacyOn: std::printf("obsbot-ai : vie privée allumée\n"); break;
     case Order::PrivacyOff: std::printf("obsbot-ai : vie privée coupée\n"); break;
+    case Order::Recenter: std::printf("obsbot-ai : nacelle recentrée\n"); break;
     // L'état et l'inclinaison (« privacy 84.9 »), pour un script ou un essai à la main.
     case Order::PrivacyStatus: std::printf("%s\n", describe(reading.state, reading.hasPitch, reading.pitch).c_str()); break;
     // L'obturation et le mode lus (« 31 manual »), puis une confirmation pour l'ordre.
