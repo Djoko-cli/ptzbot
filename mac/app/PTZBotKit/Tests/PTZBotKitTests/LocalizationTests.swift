@@ -143,6 +143,27 @@ struct LocalizationTests {
         #expect(Labels.exposureIcon == "sun.max")
     }
 
+    @Test("Recentrer : bouton grisé caméra absente, en vie privée ou ptzd muet ; note du gardien et échec, en français et en anglais")
+    func recenterTexts() {
+        let awake = StateSnapshot(camera: .connected, control: .idle, privacy: false, pan: 0, tilt: 0, zoom: 0, moving: false)
+        #expect(Labels.recenterEnabled(awake))
+        var absent = awake
+        absent.camera = .absent
+        #expect(!Labels.recenterEnabled(absent))
+        var hidden = awake
+        hidden.privacy = true
+        #expect(!Labels.recenterEnabled(hidden))
+        #expect(!Labels.recenterEnabled(nil))
+        #expect(Labels.positionNote(awake) == nil)
+        #expect(Labels.positionNote(nil) == nil)
+        var stuck = awake
+        stuck.wakeFailed = true
+        #expect(inLanguage("fr") { Labels.positionNote(stuck) } == "La caméra ne se réveille pas : débranchez-la et rebranchez-la.")
+        #expect(inLanguage("en") { Labels.positionNote(stuck) } == "The camera won't wake up: unplug it and plug it back in.")
+        #expect(inLanguage("fr") { ErrorTexts.text(for: .uvcFailed, message: RecenterFailureText.failed) } == RecenterFailureText.failed)
+        #expect(inLanguage("en") { ErrorTexts.text(for: .uvcFailed, message: RecenterFailureText.failed) } == "The camera couldn't be recentered.")
+    }
+
     @Test("Vie privée native : sous-titre selon l'état réel, notes selon la raison de ptzd, messages d'échec, en français et en anglais")
     func privacyTexts() {
         // Sous-titre : ce qui tient en vie privée (natif constaté seulement), ce qu'elle fera sinon (SDK prêt seulement).

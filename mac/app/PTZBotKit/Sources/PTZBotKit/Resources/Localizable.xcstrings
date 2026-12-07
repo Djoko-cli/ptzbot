@@ -902,6 +902,40 @@
         }
       }
     },
+    "La caméra n'a pas pu être recentrée.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera couldn't be recentered."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La caméra n'a pas pu être recentrée."
+          }
+        }
+      }
+    },
+    "La caméra ne se réveille pas : débranchez-la et rebranchez-la.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera won't wake up: unplug it and plug it back in."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La caméra ne se réveille pas : débranchez-la et rebranchez-la."
+          }
+        }
+      }
+    },
     "La compilation d'obsbot-ai a échoué : l'ancien SDK est conservé. Le détail est dans le journal obsbot-ai-compilation.log.": {
       "extractionState": "manual",
       "localizations": {

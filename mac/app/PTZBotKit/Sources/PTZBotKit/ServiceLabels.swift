@@ -164,6 +164,19 @@ extension Labels {
         return tracking == .unknown ? Localization.text("État inconnu") : nil
     }
 
+    /// Le bouton « Recentrer » est utilisable : caméra branchée, hors vie privée (ptzd arrêté : toute la section Caméra est
+    /// grisée). Il marche aussi sans SDK, par la position absolue UVC (spec caméra coincée § 5).
+    public static func recenterEnabled(_ state: StateSnapshot?) -> Bool {
+        guard let state else { return false }
+        return state.camera == .connected && !state.privacy
+    }
+
+    /// La petite ligne sous « Position » : le gardien de ptzd n'arrive plus à réveiller la caméra (deux échecs de suite,
+    /// spec caméra coincée § 4). Effacée par ptzd au premier succès.
+    public static func positionNote(_ state: StateSnapshot?) -> String? {
+        state?.wakeFailed == true ? Localization.text("La caméra ne se réveille pas : débranchez-la et rebranchez-la.") : nil
+    }
+
     /// L'icône de l'exposition automatique, la même que sur iOS pour que la fonction se reconnaisse d'une app à l'autre.
     public static let exposureIcon = "sun.max"
 
