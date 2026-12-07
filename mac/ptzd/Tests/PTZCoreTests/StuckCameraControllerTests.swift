@@ -103,7 +103,7 @@ struct StuckCameraControllerTests {
         }
         #expect(controller.snapshot.wakeFailed)
         #expect(published.last == true)
-        scheduler.advance(by: StuckCameraGuard.checkInterval - StuckCameraGuard.rereadDelay)
+        scheduler.advance(by: 20 + StuckCameraGuard.noteRetryInterval - scheduler.now)
         runner.answer(.privacy(false))
         scheduler.advance(by: StuckCameraGuard.rereadDelay)
         #expect(!controller.snapshot.wakeFailed)

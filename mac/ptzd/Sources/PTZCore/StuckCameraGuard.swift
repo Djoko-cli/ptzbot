@@ -44,6 +44,9 @@ public final class StuckCameraGuard {
     public static let stuckPitch: Double = PrivacyReconciler.nativePitch
     /// Échecs de suite avant la note du panneau.
     public static let failuresBeforeNote = 2
+    /// Note affichée : le gardien ne retente plus qu'à cet intervalle, avec une seule ligne de journal par essai, jusqu'au
+    /// succès ou au rebranchement (décision de Djoko, relecture finale Mo1).
+    public static let noteRetryInterval: TimeInterval = 60
     /// Plafond d'une intervention : au-delà, elle est tenue pour perdue et relâchée, pour qu'un rappel manqué ne rende
     /// jamais le gardien muet (relecture du prototype, I1). Une intervention dure 6 s environ (réveil, recentrage).
     public static let busyLimit: TimeInterval = 30
@@ -253,7 +256,10 @@ public final class StuckCameraGuard {
             lastVerdict = nil
             lastIntervention = startedAt
             busy = true
-            log("Gardien caméra (\(reason)) : caméra endormie (\(Self.describe(.privacy, pitch))) alors qu'elle sert (\(use)) ; réveil.")
+            if !wakeFailed {
+                // Note affichée : seule la ligne du résultat s'écrit (une ligne par essai).
+                log("Gardien caméra (\(reason)) : caméra endormie (\(Self.describe(.privacy, pitch))) alors qu'elle sert (\(use)) ; réveil.")
+            }
             wake(origin: .guardian(reason))
         case let .state(.run, pitch?) where pitch >= Self.stuckPitch:
             guard mayIntervene(at: startedAt) else { return }
@@ -298,7 +304,9 @@ public final class StuckCameraGuard {
                 stopped(origin)
                 return
             }
-            log("\(origin.label) : réveil (privacy off) \(result == .success ? "envoyé" : "refusé (\(result))") ; relecture dans \(Self.seconds(Self.rereadDelay)).")
+            if !(wakeFailed && !Self.isButton(origin)) {
+                log("\(origin.label) : réveil (privacy off) \(result == .success ? "envoyé" : "refusé (\(result))") ; relecture dans \(Self.seconds(Self.rereadDelay)).")
+            }
             reread(origin: origin, after: .wake, ticket: current)
         }
     }
@@ -486,7 +494,7 @@ public final class StuckCameraGuard {
     private func mayIntervene(at startedAt: TimeInterval) -> Bool {
         guard !inQuiet else { return false }
         guard let last = lastIntervention else { return true }
-        return startedAt - last >= Self.checkInterval
+        return startedAt - last >= (wakeFailed ? Self.noteRetryInterval : Self.checkInterval)
     }
 
     /// L'intervention s'arrête : vie privée voulue entre-temps, caméra débranchée. Le bouton le dit au client et au journal

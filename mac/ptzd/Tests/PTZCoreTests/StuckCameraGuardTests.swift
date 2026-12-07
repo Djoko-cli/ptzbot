@@ -311,7 +311,8 @@ struct StuckCameraGuardTests {
         #expect(stuck.wakeFailed)
         #expect(hooks.changes == 1)
         #expect(lines(containing: "réveil sans effet, relu état privacy, inclinaison 85,0°").count == 2)
-        scheduler.advance(by: StuckCameraGuard.checkInterval - StuckCameraGuard.rereadDelay)
+        // Note affichée : l'essai suivant vient une minute après la dernière intervention (t = 20 s).
+        scheduler.advance(by: 20 + StuckCameraGuard.noteRetryInterval - scheduler.now)
         runner.answer(.privacy(false))
         scheduler.advance(by: StuckCameraGuard.rereadDelay)
         #expect(!stuck.wakeFailed)
@@ -606,6 +607,29 @@ struct StuckCameraGuardTests {
         #expect(camera.absoluteCommands.isEmpty)
         #expect(runner.recenters == 0)
         #expect(hooks.errors == ["7 uvcFailed \(RecenterFailureText.failed)"])
+    }
+
+    @Test("Note affichée : un essai par minute seulement, une seule ligne de journal par essai")
+    func noteSlowsRetries() {
+        asleep()
+        runner.autoReads = true
+        let stuck = makeGuard(inUse: true)
+        for _ in 1...2 {
+            scheduler.advance(by: StuckCameraGuard.checkInterval - (scheduler.now.truncatingRemainder(dividingBy: StuckCameraGuard.checkInterval)))
+            runner.answer(.privacy(false), effect: false)
+            scheduler.advance(by: StuckCameraGuard.rereadDelay)
+        }
+        #expect(stuck.wakeFailed)
+        let linesBefore = log.lines.count
+        // Note posée à t = 23 s, dernière intervention à t = 20 s : rien avant t = 80 s.
+        scheduler.advance(by: 80 - 0.1 - scheduler.now)
+        #expect(runner.privacyOrders.count == 2)
+        scheduler.advance(by: 0.1)
+        #expect(runner.privacyOrders.count == 3)
+        runner.answer(.privacy(false), effect: false)
+        scheduler.advance(by: StuckCameraGuard.rereadDelay)
+        #expect(log.lines.count == linesBefore + 1)
+        #expect(log.lines.last?.contains("réveil sans effet") == true)
     }
 
     @Test("m1 : la note s'efface quand plus personne ne se sert de la caméra")

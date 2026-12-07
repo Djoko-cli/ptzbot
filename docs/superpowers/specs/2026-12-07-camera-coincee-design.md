@@ -66,7 +66,7 @@ Ses ordres (lecture, réveil, recentrage) passent par la file de l'utilitaire, a
 **Ce qu'il fait** :
 1. Endormie : réveil (`Run`, l'ordre déjà utilisé par la sortie de vie privée). Relecture à 3 s.
 2. Toujours en pose de veille (≥ 80°) et suivi IA coupé : recentrage. Suivi IA activé : la réapplication du suivi existante fait le reste, sans recentrage. *Arbitrage de la relecture* : si la caméra est encore dans la pose de veille à l'intervention suivante, le gardien recentre quand même ; le suivi reprend ensuite la personne, comme après le bouton.
-3. Au plus une intervention par période de 10 s (comptée du début de la lecture). Deux échecs de suite : une note dans le panneau, « La caméra ne se réveille pas : débranchez-la et rebranchez-la. » (en anglais et en français). La note s'efface au premier succès, au rebranchement, ou quand plus personne ne se sert de la caméra.
+3. Au plus une intervention par période de 10 s (comptée du début de la lecture). Deux échecs de suite : une note dans le panneau, « La caméra ne se réveille pas : débranchez-la et rebranchez-la. » (en anglais et en français). Tant que la note est affichée, le gardien ne retente qu'une fois par minute, avec une seule ligne de journal par essai (décision de Djoko, relecture finale). La note s'efface au premier succès, au rebranchement, ou quand plus personne ne se sert de la caméra.
 
 **Recentrage** : nouvel ordre `recenter` d'obsbot-ai (`gimbalRstPosR`). Sans SDK, repli sur la position absolue UVC 0°/0°, avec la vérification existante du pilote de mouvement. Le zoom n'est pas touché ; à vérifier au banc, car `gimbalRstPosR` pourrait le changer.
 
@@ -97,6 +97,7 @@ Ses ordres (lecture, réveil, recentrage) passent par la file de l'utilitaire, a
 | Le gardien et la vie privée se marchent dessus. | Supposé. | Le gardien ne fait rien dès que la vie privée est voulue ou en bascule ; ses ordres passent par la même file de l'utilitaire. |
 | Le signal macOS « caméra utilisée » n'est pas lisible depuis ptzd. | Écarté : lisible sans accès caméra (mesuré le 07/12, § 2). | Sans lui (illisible), les relectures à 10 s suffisent et la caméra peut dormir. |
 | `gimbalRstPosR` change le zoom. | Écarté au banc du 07/12 : zoom inchangé. | Aucune. |
+| Une mise en veille par un moyen d'OBSBOT (voix, télécommande, OBSBOT Center), pendant que go2rtc garde la caméra ouverte, est défaite par le gardien dans les 10 s. | Accepté par Djoko le 07/12 (moyens de la Tiny 2 non vérifiés). | La voie de PTZBot pour endormir la caméra est la Vie privée, que le gardien respecte. |
 
 ## 9. Banc (avec Djoko)
 
