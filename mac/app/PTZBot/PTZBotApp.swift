@@ -59,6 +59,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// La veille du Mac : go2rtc s'arrête avant, et ne repart qu'au vrai réveil (spec B3, § 15). Vit autant que l'app :
     /// le port IOKit garde un pointeur non retenu vers lui.
     let sleepWatcher: SystemSleepWatcher
+    /// Une caméra ou un micro branché : go2rtc en échec « absente » repart sans geste.
+    let deviceWatcher: CaptureDeviceWatcher
     private var started = false
 
     override init() {
@@ -78,6 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         go2rtc = .system(paths: paths, preparer: preparer, scheduler: scheduler)
         go2rtcMonitor = .system(supervisor: go2rtc, paths: paths, scheduler: scheduler)
         sleepWatcher = SystemSleepWatcher(pause: .system(supervisor: go2rtc, paths: paths, scheduler: scheduler))
+        deviceWatcher = .system(supervisor: go2rtc, paths: paths)
         cameraSettings = .system(supervisor: go2rtc, preparer: preparer)
         controller = AppController(
             supervisor: .system(paths: paths.service, scheduler: scheduler),
@@ -137,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         // Armée avant le lancement de go2rtc : aucune annonce de veille ne lui échappe.
         sleepWatcher.start()
+        deviceWatcher.start()
         go2rtcMonitor.start()
         Task { await controller.launch() }
     }

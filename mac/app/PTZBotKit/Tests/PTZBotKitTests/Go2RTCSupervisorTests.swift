@@ -152,6 +152,72 @@ struct Go2RTCSupervisorTests {
         #expect(supervisor.state == .running)
     }
 
+    /// Banc du 07/12/2026 : PTZBot lancé caméra éteinte, caméra rallumée bien après les 30 s d'essais ; go2rtc restait
+    /// « Caméra OBSBOT absente » jusqu'à une bascule de l'interrupteur.
+    @Test("Échec « absente », puis un appareil se branche : go2rtc repart sans geste, avec 15 essais neufs le temps qu'il s'installe",
+          arguments: [Go2RTCBlock.cameraMissing, .microphoneMissing])
+    func deviceBackAfterFailure(_ block: Go2RTCBlock) async throws {
+        preparer.result = .blocked(block)
+        let supervisor = makeSupervisor()
+        await started(supervisor)
+        for _ in 0 ..< Go2RTCSupervisor.deviceRetries {
+            scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+            await supervisor.waitForPreparation()
+        }
+        #expect(supervisor.state == .failed(.blocked(block)))
+        let before = preparer.prepared.count
+        // L'appareil annoncé n'est pas encore dans la liste au premier essai : les nouveaux essais repartent de zéro.
+        preparer.queued = Array(repeating: .blocked(block), count: Go2RTCSupervisor.deviceRetries)
+        preparer.result = .ready(FakePreparer.readyLaunch)
+        #expect(supervisor.captureDeviceConnected())
+        #expect(supervisor.state == .starting)
+        await supervisor.waitForPreparation()
+        for _ in 0 ..< Go2RTCSupervisor.deviceRetries {
+            #expect(supervisor.state == .starting)
+            scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+            await supervisor.waitForPreparation()
+        }
+        #expect(supervisor.state == .running)
+        #expect(preparer.prepared.count == before + Go2RTCSupervisor.deviceRetries + 1)
+        #expect(launcher.launched.count == 1)
+    }
+
+    @Test("Un appareil se branche hors de l'échec « absente » (en marche, autre échec, éteint, quitté) : rien ne change")
+    func deviceConnectedIgnored() async throws {
+        let running = makeSupervisor()
+        await started(running)
+        #expect(!running.captureDeviceConnected())
+        await running.waitForPreparation()
+        #expect(running.state == .running)
+        #expect(launcher.launched.count == 1)
+
+        preparer.result = .blocked(.ffmpegMissing)
+        let otherFailure = makeSupervisor()
+        await started(otherFailure)
+        let prepared = preparer.prepared.count
+        #expect(!otherFailure.captureDeviceConnected())
+        #expect(otherFailure.state == .failed(.blocked(.ffmpegMissing)))
+        #expect(preparer.prepared.count == prepared)
+
+        let switchedOff = makeSupervisor()
+        switchedOff.setEnabled(false)
+        #expect(!switchedOff.captureDeviceConnected())
+        #expect(switchedOff.state == .stopped)
+
+        preparer.result = .blocked(.cameraMissing)
+        let quitting = makeSupervisor()
+        await started(quitting)
+        for _ in 0 ..< Go2RTCSupervisor.deviceRetries {
+            scheduler.advance(by: Go2RTCSupervisor.deviceRetryDelay)
+            await quitting.waitForPreparation()
+        }
+        #expect(quitting.state == .failed(.blocked(.cameraMissing)))
+        quitting.stop(forQuit: true)
+        #expect(!quitting.captureDeviceConnected())
+        #expect(preparer.prepared.count == prepared + 1 + Go2RTCSupervisor.deviceRetries)
+        #expect(launcher.launched.count == 1)
+    }
+
     @Test("Port pris puis caméra absente : chaque attente a son propre compte d'essais")
     func portThenDeviceRetries() async throws {
         preparer.queued = Array(repeating: .blocked(.portBusy(8554)), count: Go2RTCSupervisor.portRetries)

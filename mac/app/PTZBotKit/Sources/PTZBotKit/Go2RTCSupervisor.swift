@@ -297,6 +297,17 @@ public final class Go2RTCSupervisor {
         return .relaunched
     }
 
+    /// Un appareil de capture vient d'être branché (`CaptureDeviceWatcher`) : en échec « Caméra OBSBOT absente » ou « Micro
+    /// OBSBOT absent », go2rtc repart, avec des essais neufs le temps que l'appareil s'installe ; l'échec n'est plus
+    /// définitif quand l'appareil revient après les 30 s d'essais (caméra rallumée bien après PTZBot). Sans effet dans
+    /// tout autre état. Rend vrai si go2rtc repart, pour le journal.
+    @discardableResult
+    public func captureDeviceConnected() -> Bool {
+        guard case let .failed(.blocked(block)) = state, block == .cameraMissing || block == .microphoneMissing else { return false }
+        start()
+        return state == .starting
+    }
+
     /// Attend la fin de la préparation en cours (tests).
     public func waitForPreparation() async {
         await preparation?.value
