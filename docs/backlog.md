@@ -188,7 +188,7 @@ Constat de Djoko : après une longue veille du Mac, le suivi IA ne revient pas, 
 
 ## Caméra coincée tête baissée : gardien de ptzd et bouton Recentrer (demande de Djoko, 07/12/2026)
 
-**Statut :** fait (07/12/2026), dans la 1.3.0, publiée le 08/12/2026 (décision de Djoko du 07/12 : pas de publication à part, la 1.3.0 attendait les autres sujets de ce backlog). Spec `docs/superpowers/specs/2026-12-07-camera-coincee-design.md`, banc § 10. Suites ouvertes : la caméra perd son alimentation sur le hub USB de l'écran (constat du banc, piste pour la cause de la panne) ; go2rtc reste sur « Caméra OBSBOT absente » quand la caméra revient après plus de 30 s d'absence (voir l'entrée `noPID` des mineurs de B3 : les nouveaux essais s'arrêtent après 15 fois 2 s).
+**Statut :** fait (07/12/2026), dans la 1.3.0, publiée le 08/12/2026 (décision de Djoko du 07/12 : pas de publication à part, la 1.3.0 attendait les autres sujets de ce backlog). Spec `docs/superpowers/specs/2026-12-07-camera-coincee-design.md`, banc § 10. Suites ouvertes : la caméra perd son alimentation sur le hub USB de l'écran (constat du banc, piste pour la cause de la panne) ; go2rtc qui restait sur « Caméra OBSBOT absente » quand la caméra revenait après plus de 30 s d'absence : corrigé dans la 1.3.0 (note de version, « Vidéo en direct et Maison repart quand la caméra revient »).
 
 ## Toucher pour faire la mise au point (app iOS, demande de Djoko, 02/11/2026)
 
