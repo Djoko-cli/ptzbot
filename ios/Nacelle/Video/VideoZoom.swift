@@ -68,6 +68,40 @@ struct VideoZoom: Equatable, Sendable {
         )
     }
 
+    /// Le point de l'image entière (0…1, origine en haut à gauche) affiché sous `viewPoint`, zoom de l'affichage compris ;
+    /// nil dans les bandes noires, ou si la taille de la vidéo ou de la vue est inconnue (mise au point au toucher, spec § 4.7).
+    func imagePoint(at viewPoint: CGPoint, viewSize: CGSize, videoSize: CGSize) -> CGPoint? {
+        guard Self.isUsable(videoSize), Self.isUsable(viewSize), viewPoint.x.isFinite, viewPoint.y.isFinite else { return nil }
+        // Le modèle à l'envers : p = centre + (q − centre − décalage) / échelle, dans la vue entière à 1×.
+        let center = CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)
+        let unzoomed = CGPoint(
+            x: center.x + (viewPoint.x - center.x - offset.width) / scale,
+            y: center.y + (viewPoint.y - center.y - offset.height) / scale
+        )
+        let content = Self.contentSize(video: videoSize, in: viewSize)
+        let x = (unzoomed.x - (center.x - content.width / 2)) / content.width
+        let y = (unzoomed.y - (center.y - content.height / 2)) / content.height
+        // Un bord exact de l'image en fait partie, malgré l'arrondi du calcul ; au-delà, c'est une bande noire.
+        let tolerance = 1e-9
+        guard x >= -tolerance, x <= 1 + tolerance, y >= -tolerance, y <= 1 + tolerance else { return nil }
+        return CGPoint(x: min(max(x, 0), 1), y: min(max(y, 0), 1))
+    }
+
+    /// L'inverse : où s'affiche, au zoom courant, le point `image` de l'image entière (le carré de mise au point suit l'image).
+    func viewPoint(forImage image: CGPoint, viewSize: CGSize, videoSize: CGSize) -> CGPoint? {
+        guard Self.isUsable(videoSize), Self.isUsable(viewSize), image.x.isFinite, image.y.isFinite else { return nil }
+        let center = CGPoint(x: viewSize.width / 2, y: viewSize.height / 2)
+        let content = Self.contentSize(video: videoSize, in: viewSize)
+        let unzoomed = CGPoint(
+            x: center.x - content.width / 2 + image.x * content.width,
+            y: center.y - content.height / 2 + image.y * content.height
+        )
+        return CGPoint(
+            x: center.x + offset.width + scale * (unzoomed.x - center.x),
+            y: center.y + offset.height + scale * (unzoomed.y - center.y)
+        )
+    }
+
     /// La taille de l'image dans la vue, sans rognage (`scaleAspectFit`). Taille de la vidéo inconnue : toute la vue.
     static func contentSize(video: CGSize, in view: CGSize) -> CGSize {
         guard isUsable(video), isUsable(view) else { return view }

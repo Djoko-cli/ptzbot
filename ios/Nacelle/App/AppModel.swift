@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import NacelleProtocol
 import Observation
@@ -104,9 +105,11 @@ final class AppModel {
         self.video = video
         speaker = Speaker(audio: speech.audio, link: ptz, permission: speech.permission)
         self.scheduler = scheduler
+        focusTouch = FocusTouch(scheduler: scheduler)
         self.services = services
         settings = store.load()
         soundWanted = store.soundOn
+        focusSliderShown = store.focusSliderShown
         ptz.onAddressLearned = { [weak self] address, port in
             self?.remember(address, port: port)
         }
@@ -119,6 +122,15 @@ final class AppModel {
             self?.syncSound()
             self?.stopRecordingIfUnsafe()
             self?.stopSpeakingIfUnavailable()
+            self?.focusTouch.stateChanged(self?.ptz.state?.focus)
+        }
+        ptz.onError = { [weak self] code, message in
+            self?.focusTouch.errorReceived(code)
+            // Les échecs de la mise au point au toucher, reconnus par leurs textes partagés (spec mise au point § 4.6) ;
+            // ptzd ne les envoie qu'à l'iPhone qui a touché.
+            if code == .uvcFailed, message == FocusFailureText.noDetail || message == FocusFailureText.videoStopped {
+                self?.show(message)
+            }
         }
         speaker.onStopped = { [weak self] reason in
             switch reason {
@@ -342,6 +354,83 @@ final class AppModel {
     /// Active l'exposition automatique si elle ne l'est pas, la désactive sinon (retour au réglage d'avant).
     func toggleAutoExposure() {
         ptz.setAutoExposure(!autoExposureOn)
+    }
+
+    // MARK: - Mise au point au toucher (spec mise au point § 4 et § 6)
+
+    /// Le carré jaune sur la vidéo.
+    let focusTouch: FocusTouch
+
+    /// ptzd publie la mise au point : un ptzd plus ancien ne la connaît pas, l'appui long et la réglette sont masqués.
+    var focusSupported: Bool {
+        ptz.state?.focus != nil
+    }
+
+    /// Appui long et réglette utilisables : connecté, caméra présente, hors vie privée, ptzd assez récent.
+    var focusTouchEnabled: Bool {
+        guard ptz.link == .connected, let state = ptz.state, state.focus != nil else { return false }
+        return state.camera == .connected && !state.privacy
+    }
+
+    /// Appui long sur la vidéo, au point `point` de l'image entière (0…1).
+    func focus(at point: CGPoint) {
+        guard focusTouchEnabled else { return }
+        focusTouch.tapped(at: point, current: ptz.state?.focus)
+        ptz.focusAt(x: Double(point.x), y: Double(point.y))
+    }
+
+    /// Le badge « VERROUILLAGE AF » : la mise au point est verrouillée par un appui ou réglée à la réglette.
+    var focusLockShown: Bool {
+        switch ptz.state?.focus {
+        case .locked?, .manual?: true
+        default: false
+        }
+    }
+
+    /// La valeur que la réglette montre (0 = loin, 1 = près) : celle du verrou ou du réglage manuel ; aucune sinon.
+    var focusValue: Double? {
+        switch ptz.state?.focus {
+        case let .locked(value)?, let .manual(value)?: value
+        default: nil
+        }
+    }
+
+    /// La caméra est en autofocus : le « A » de la réglette est entouré. Après l'échec d'une recherche, ptzd a remis
+    /// l'autofocus et garde l'échec publié jusqu'à sa relecture (spec mise au point § 4.6) : c'est aussi l'autofocus.
+    var focusIsAuto: Bool {
+        switch ptz.state?.focus {
+        case .auto?, .unavailable(.noDetail)?, .unavailable(.videoStopped)?: true
+        default: false
+        }
+    }
+
+    /// Le badge ou le « A » : retour à l'autofocus.
+    func returnToAutofocus() {
+        guard focusTouchEnabled else { return }
+        focusTouch.clear()
+        ptz.setFocusAuto()
+    }
+
+    /// La réglette : mise au point manuelle à `value` (0 = loin, 1 = près).
+    func setFocusManual(_ value: Double) {
+        guard focusTouchEnabled else { return }
+        focusTouch.clear()
+        ptz.setFocusManual(value)
+    }
+
+    /// Réglage « Réglette de mise au point » (Réglages de l'app), retenu d'un lancement à l'autre ; désactivé par défaut.
+    var focusSliderShown: Bool {
+        didSet {
+            guard focusSliderShown != oldValue else { return }
+            store.focusSliderShown = focusSliderShown
+        }
+    }
+
+    /// La réglette s'affiche : voulue, et ptzd assez récent. Sans état de ptzd (connexion en cours ou coupée), elle reste à
+    /// sa place, grisée : les commandes voisines ne sautent pas à chaque reconnexion. Face à un ptzd ancien, elle part au
+    /// premier état reçu.
+    var focusSliderVisible: Bool {
+        focusSliderShown && (focusSupported || ptz.state == nil)
     }
 
     /// Bouton vie privée utilisable : connecté et caméra présente.

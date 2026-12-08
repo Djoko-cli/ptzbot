@@ -79,12 +79,19 @@ struct ConnectionSettings: Codable, Equatable, Sendable {
 struct SettingsStore {
     static let key = "connectionSettings"
     static let soundKey = "soundOn"
+    static let focusSliderKey = "focusSliderShown"
     let defaults: UserDefaults
 
     /// Son voulu dans l'app : coupé au premier lancement, puis le dernier choix.
     var soundOn: Bool {
         get { defaults.bool(forKey: Self.soundKey) }
         nonmutating set { defaults.set(newValue, forKey: Self.soundKey) }
+    }
+
+    /// Réglette de mise au point affichée : masquée au premier lancement, puis le dernier choix (spec mise au point § 4).
+    var focusSliderShown: Bool {
+        get { defaults.bool(forKey: Self.focusSliderKey) }
+        nonmutating set { defaults.set(newValue, forKey: Self.focusSliderKey) }
     }
 
     init(defaults: UserDefaults = .standard) {

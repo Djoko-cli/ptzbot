@@ -73,6 +73,9 @@ final class PTZClient {
     @ObservationIgnored var onStateChange: (() -> Void)?
     /// Dernière erreur renvoyée par ptzd.
     private(set) var lastError: ErrorCode?
+    /// Appelé pour chaque erreur que ptzd renvoie pendant la session et que le client ne traite pas lui-même, avec son texte :
+    /// la mise au point au toucher y reconnaît ses échecs (`FocusFailureText`).
+    @ObservationIgnored var onError: ((ErrorCode, String) -> Void)?
     /// Vrai quand une tentative de connexion a échoué, jusqu'à la prochaine réussite.
     /// Remis à faux par `start(settings:)` et `stop()` : le bandeau revient à « Connexion… ».
     private(set) var isUnreachable = false
@@ -314,6 +317,21 @@ final class PTZClient {
     /// Active ou désactive l'exposition automatique de la caméra (spec § 6.11).
     func setAutoExposure(_ on: Bool) {
         send(.autoExposure(on: on))
+    }
+
+    /// Mise au point au toucher : point dans l'image entière, 0…1, origine en haut à gauche (spec mise au point § 6).
+    func focusAt(x: Double, y: Double) {
+        send(.focusAt(x: x, y: y))
+    }
+
+    /// Mise au point manuelle : 0 = loin, 1 = près.
+    func setFocusManual(_ value: Double) {
+        send(.focusManual(value: value))
+    }
+
+    /// Rend la mise au point à l'autofocus de la caméra.
+    func setFocusAuto() {
+        send(.focusAuto)
     }
 
     func takeControl() {
@@ -633,8 +651,9 @@ final class PTZClient {
         case .error(.badMessage, _) where forgetTimer != nil:
             // Un ptzd plus ancien ne connaît pas forgetMe : inutile d'attendre sa fermeture.
             forgetLocally()
-        case let .error(code, _):
+        case let .error(code, message):
             lastError = code
+            onError?(code, message)
         case let .webrtcAnswer(id, sdp):
             negotiations.removeValue(forKey: id)?.resume(returning: sdp)
         case let .webrtcError(id, message):

@@ -174,6 +174,79 @@ struct VideoZoomTests {
         #expect(VideoZoom.contentSize(video: .zero, in: landscape) == landscape)
     }
 
+    // MARK: - Point touché dans l'image entière (mise au point au toucher, spec § 4.7)
+
+    private func near(_ point: CGPoint?, _ x: CGFloat, _ y: CGFloat) -> Bool {
+        guard let point else { return false }
+        return close(point.x, x) && close(point.y, y)
+    }
+
+    @Test("À 1×, sans bandes : le point de la vue, rapporté à l'image (centre, coins, quart)")
+    func imagePointUnzoomed() {
+        let zoom = VideoZoom()
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 400, y: 225), viewSize: landscape, videoSize: video), 0.5, 0.5))
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 0, y: 0), viewSize: landscape, videoSize: video), 0, 0))
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 800, y: 450), viewSize: landscape, videoSize: video), 1, 1))
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 200, y: 112.5), viewSize: landscape, videoSize: video), 0.25, 0.25))
+    }
+
+    @Test("Portrait à 1× : l'image va de y = 287,5 à 512,5 ; un point dans les bandes noires n'est pas dans l'image")
+    func imagePointInBands() {
+        let zoom = VideoZoom()
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 0, y: 287.5), viewSize: portrait, videoSize: video), 0, 0))
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 400, y: 512.5), viewSize: portrait, videoSize: video), 1, 1))
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 200, y: 400), viewSize: portrait, videoSize: video), 0.5, 0.5))
+        #expect(zoom.imagePoint(at: CGPoint(x: 200, y: 100), viewSize: portrait, videoSize: video) == nil)
+        #expect(zoom.imagePoint(at: CGPoint(x: 200, y: 287), viewSize: portrait, videoSize: video) == nil)
+        #expect(zoom.imagePoint(at: CGPoint(x: 200, y: 513), viewSize: portrait, videoSize: video) == nil)
+    }
+
+    @Test("Taille de la vidéo ou de la vue inconnue : aucun point (rien à viser)")
+    func imagePointUnknownSizes() {
+        let zoom = VideoZoom()
+        #expect(zoom.imagePoint(at: CGPoint(x: 400, y: 225), viewSize: landscape, videoSize: .zero) == nil)
+        #expect(zoom.imagePoint(at: CGPoint(x: 0, y: 0), viewSize: .zero, videoSize: video) == nil)
+        #expect(zoom.viewPoint(forImage: CGPoint(x: 0.5, y: 0.5), viewSize: landscape, videoSize: .zero) == nil)
+    }
+
+    @Test("À 3× décalé de (120 ; −90) : le point sous le doigt (100 ; 75) est (260 ; 205) dans l'image entière")
+    func imagePointZoomed() {
+        var zoom = VideoZoom()
+        zoom.pinch(by: 3, around: CGPoint(x: 400, y: 225), viewSize: landscape, videoSize: video)
+        zoom.pan(by: CGSize(width: 120, height: -90), viewSize: landscape, videoSize: video)
+        #expect(close(zoom.offset.width, 120) && close(zoom.offset.height, -90))
+        // p = centre + (q − centre − décalage) / 3 = (400 − 140 ; 225 − 20) = (260 ; 205), soit 260/800 et 205/450.
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 100, y: 75), viewSize: landscape, videoSize: video), 0.325, 205.0 / 450))
+        // Le centre de la vue montre (360 ; 255) de l'image : 0,45 et 255/450.
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 400, y: 225), viewSize: landscape, videoSize: video), 0.45, 255.0 / 450))
+    }
+
+    @Test("Portrait à 3× : l'image agrandie (675 pt de haut) laisse encore des bandes, de 0 à 62,5 et après 737,5")
+    func imagePointZoomedPortrait() {
+        var zoom = VideoZoom()
+        zoom.pinch(by: 3, around: CGPoint(x: 200, y: 400), viewSize: portrait, videoSize: video)
+        #expect(zoom.imagePoint(at: CGPoint(x: 200, y: 30), viewSize: portrait, videoSize: video) == nil)
+        #expect(zoom.imagePoint(at: CGPoint(x: 200, y: 760), viewSize: portrait, videoSize: video) == nil)
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 200, y: 62.5), viewSize: portrait, videoSize: video), 0.5, 0))
+        #expect(near(zoom.imagePoint(at: CGPoint(x: 200, y: 400), viewSize: portrait, videoSize: video), 0.5, 0.5))
+    }
+
+    @Test("Aller-retour : le carré se replace sous le point de l'image, au zoom courant")
+    func viewPointRoundTrip() throws {
+        var zoom = VideoZoom()
+        zoom.pinch(by: 2.5, around: CGPoint(x: 650, y: 80), viewSize: landscape, videoSize: video)
+        zoom.pan(by: CGSize(width: -35, height: 12), viewSize: landscape, videoSize: video)
+        for touch in [CGPoint(x: 10, y: 10), CGPoint(x: 400, y: 225), CGPoint(x: 777, y: 431)] {
+            let image = try #require(zoom.imagePoint(at: touch, viewSize: landscape, videoSize: video))
+            let back = try #require(zoom.viewPoint(forImage: image, viewSize: landscape, videoSize: video))
+            #expect(close(back.x, touch.x) && close(back.y, touch.y))
+        }
+        // À 1× en portrait, le centre de l'image est au centre de la vue, et son coin en haut à gauche à (0 ; 287,5).
+        let plain = VideoZoom()
+        #expect(near(plain.viewPoint(forImage: CGPoint(x: 0.5, y: 0.5), viewSize: portrait, videoSize: video), 200, 400))
+        #expect(near(plain.viewPoint(forImage: CGPoint(x: 0, y: 0), viewSize: portrait, videoSize: video), 0, 287.5))
+    }
+
     @Test("Indicateur : une décimale, virgule à la française, entier sans décimale")
     func label() {
         #expect(VideoZoom.label(scale: 1) == "1×")

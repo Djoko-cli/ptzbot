@@ -157,11 +157,13 @@ struct AppModelTests {
         aiTracking: AITracking = .unknown,
         control: ControlState = .ready,
         autoExposure: AutoExposure? = nil,
+        camera: CameraPresence = .connected,
+        focus: FocusState? = nil,
         on transport: FakeTransport
     ) throws {
         let snapshot = StateSnapshot(
-            camera: .connected, control: control, privacy: privacy, pan: 0, tilt: 0, zoom: 0, moving: false,
-            aiTracking: aiTracking, autoExposure: autoExposure
+            camera: camera, control: control, privacy: privacy, pan: 0, tilt: 0, zoom: 0, moving: false,
+            aiTracking: aiTracking, autoExposure: autoExposure, focus: focus
         )
         transport.emit(.message(try NacelleCodec.encode(ServerMessage.state(snapshot))))
     }
@@ -354,5 +356,189 @@ struct AppModelTests {
         #expect(model.isActive)
         #expect(model.ptz.link == .connected)
         model.deactivate()
+    }
+    // MARK: - Mise au point au toucher (spec mise au point § 4 et § 6)
+
+    private func focusOrders(_ transport: FakeTransport) -> [ClientMessage] {
+        transport.sent.compactMap { try? NacelleCodec.decodeClient($0) }.filter {
+            switch $0 {
+            case .focusAt, .focusManual, .focusAuto: true
+            default: false
+            }
+        }
+    }
+
+    @Test("Appui long et réglette : seulement connecté, caméra là, hors vie privée, avec un ptzd qui publie la mise au point")
+    func focusAvailability() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        #expect(!model.focusTouchEnabled)
+        let transport = try connect(privacy: false)
+        // Un ptzd d'avant la mise au point au toucher ne publie pas `focus` : ni appui long, ni réglette.
+        #expect(!model.focusSupported)
+        #expect(!model.focusTouchEnabled)
+        try send(privacy: false, focus: .auto, on: transport)
+        #expect(model.focusSupported)
+        #expect(model.focusTouchEnabled)
+        try send(privacy: true, focus: .unavailable(.privacy), on: transport)
+        #expect(model.focusSupported)
+        #expect(!model.focusTouchEnabled)
+        try send(privacy: false, camera: .absent, focus: .unavailable(.noCamera), on: transport)
+        #expect(!model.focusTouchEnabled)
+        model.deactivate()
+        #expect(!model.focusTouchEnabled)
+    }
+
+    @Test("Appui long : focusAt au point de l'image et le carré paraît ; sans effet face à un ptzd ancien ou en vie privée")
+    func focusTap() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        let transport = try connect(privacy: false)
+        let point = CGPoint(x: 0.3, y: 0.6)
+        model.focus(at: point)
+        #expect(focusOrders(transport).isEmpty)
+        #expect(model.focusTouch.square == nil)
+        try send(privacy: false, focus: .auto, on: transport)
+        model.focus(at: point)
+        #expect(focusOrders(transport) == [.focusAt(x: 0.3, y: 0.6)])
+        #expect(model.focusTouch.square?.point == point)
+        // L'état publié pilote le carré : recherche, puis verrou.
+        try send(privacy: false, focus: .searching, on: transport)
+        #expect(model.focusTouch.square?.phase == .searching)
+        try send(privacy: false, focus: .locked(0.25), on: transport)
+        #expect(model.focusTouch.square?.phase == .locked)
+        try send(privacy: true, focus: .unavailable(.privacy), on: transport)
+        #expect(model.focusTouch.square == nil)
+        model.focus(at: point)
+        #expect(focusOrders(transport).count == 1)
+        #expect(model.focusTouch.square == nil)
+        model.deactivate()
+    }
+
+    @Test("Badge « VERROUILLAGE AF » : pour un verrou ou un réglage manuel ; jamais en auto, en recherche, en échec ni en vie privée")
+    func focusLockBadge() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        let transport = try connect(privacy: false)
+        #expect(!model.focusLockShown)
+        let cases: [(FocusState, Bool, Bool)] = [
+            (.auto, false, false), (.searching, false, false), (.locked(0.3), true, false), (.manual(0.5), true, false),
+            (.unavailable(.noDetail), false, false), (.unavailable(.videoStopped), false, false),
+            (.unavailable(.privacy), false, true), (.unavailable(.noCamera), false, false),
+        ]
+        for (focus, shown, privacy) in cases {
+            try send(privacy: privacy, focus: focus, on: transport)
+            #expect(model.focusLockShown == shown, "focus \(focus)")
+        }
+        model.deactivate()
+    }
+
+    @Test("Réglette : la valeur du verrou ou du réglage manuel, aucune sinon ; « A » entouré en autofocus, y compris après un échec (ptzd a remis l'autofocus)")
+    func focusSliderValue() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        let transport = try connect(privacy: false)
+        let cases: [(FocusState, Double?, Bool)] = [
+            (.auto, nil, true), (.searching, nil, false), (.locked(0.3), 0.3, false), (.manual(0.75), 0.75, false),
+            (.unavailable(.noDetail), nil, true), (.unavailable(.videoStopped), nil, true),
+            (.unavailable(.unknown), nil, false), (.unavailable(.noCamera), nil, false),
+        ]
+        for (focus, value, auto) in cases {
+            try send(privacy: false, focus: focus, on: transport)
+            #expect(model.focusValue == value, "focus \(focus)")
+            #expect(model.focusIsAuto == auto, "focus \(focus)")
+        }
+        model.deactivate()
+    }
+
+    @Test("Badge et « A » : focusAuto ; réglette : focusManual ; le carré s'en va ; rien en vie privée")
+    func focusAutoAndManual() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        let transport = try connect(privacy: false)
+        try send(privacy: false, focus: .auto, on: transport)
+        model.focus(at: CGPoint(x: 0.5, y: 0.5))
+        try send(privacy: false, focus: .searching, on: transport)
+        model.setFocusManual(0.42)
+        #expect(model.focusTouch.square == nil)
+        model.focus(at: CGPoint(x: 0.5, y: 0.5))
+        model.returnToAutofocus()
+        #expect(model.focusTouch.square == nil)
+        #expect(focusOrders(transport) == [
+            .focusAt(x: 0.5, y: 0.5), .focusManual(value: 0.42), .focusAt(x: 0.5, y: 0.5), .focusAuto,
+        ])
+        try send(privacy: true, focus: .unavailable(.privacy), on: transport)
+        model.returnToAutofocus()
+        model.setFocusManual(0.1)
+        #expect(focusOrders(transport).count == 4)
+        model.deactivate()
+    }
+
+    @Test("Échec renvoyé par ptzd : sa ligne dans le bandeau pendant 5 s, et le carré clignote",
+          arguments: [FocusFailureText.noDetail, FocusFailureText.videoStopped])
+    func focusFailureBanner(text: String) throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        let transport = try connect(privacy: false)
+        try send(privacy: false, focus: .auto, on: transport)
+        model.focus(at: CGPoint(x: 0.2, y: 0.2))
+        try send(privacy: false, focus: .searching, on: transport)
+        let reason: FocusUnavailableReason = text == FocusFailureText.noDetail ? .noDetail : .videoStopped
+        try send(privacy: false, focus: .unavailable(reason), on: transport)
+        transport.emit(.message(try NacelleCodec.encode(ServerMessage.error(code: .uvcFailed, message: text))))
+        #expect(model.focusTouch.square?.phase == .failed)
+        #expect(model.bannerText == text)
+        #expect(model.cleanFeedBannerText == text)
+        scheduler.advance(by: AppModel.noticeDuration)
+        #expect(model.bannerText != text)
+        model.deactivate()
+    }
+
+    @Test("Autre refus de la caméra (texte propre à ptzd, suivi IA, exposition) : aucune ligne de mise au point")
+    func otherFailuresNoBanner() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        let transport = try connect(privacy: false)
+        try send(privacy: false, focus: .auto, on: transport)
+        let before = model.bannerText
+        for message in ["La caméra a refusé la commande (x).", AIFailureText.message(motive: AIFailureText.timeout)] {
+            transport.emit(.message(try NacelleCodec.encode(ServerMessage.error(code: .uvcFailed, message: message))))
+        }
+        // Le texte d'un échec de mise au point, mais avec un autre code : ce n'en est pas un.
+        transport.emit(.message(try NacelleCodec.encode(ServerMessage.error(code: .badMessage, message: FocusFailureText.noDetail))))
+        #expect(model.bannerText == before)
+        model.deactivate()
+    }
+
+    @Test("Réglage « Réglette de mise au point » : désactivé par défaut, retenu d'un lancement à l'autre, sans reconnexion ; jamais face à un ptzd ancien")
+    func focusSliderSetting() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        #expect(!model.focusSliderShown)
+        // Sans état de ptzd (connexion en cours ou coupée), la réglette voulue reste à sa place, grisée : rien ne saute.
+        model.focusSliderShown = true
+        model.activate()
+        #expect(model.focusSliderVisible)
+        #expect(!model.focusTouchEnabled)
+        model.focusSliderShown = false
+        let transport = try connect(privacy: false)
+        let opened = transports.all.count
+        model.focusSliderShown = true
+        #expect(transports.all.count == opened)
+        #expect(!model.focusSliderVisible)
+        try send(privacy: false, focus: .auto, on: transport)
+        #expect(model.focusSliderVisible)
+        model.focusSliderShown = false
+        #expect(!model.focusSliderVisible)
+        model.focusSliderShown = true
+        model.deactivate()
+        #expect(makeModel().focusSliderShown)
     }
 }

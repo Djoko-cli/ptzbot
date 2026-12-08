@@ -772,6 +772,29 @@ struct PTZClientTests {
         #expect(commands(tailscale).last == .move(pan: 0, tilt: -1))
     }
 
+    @Test("Mise au point : appui, réglette et autofocus partent sur la connexion active")
+    func focusOrders() throws {
+        try connect()
+        client.focusAt(x: 0.25, y: 0.75)
+        client.setFocusManual(0.4)
+        client.setFocusAuto()
+        #expect(commands(tailscale).suffix(3) == [.focusAt(x: 0.25, y: 0.75), .focusManual(value: 0.4), .focusAuto])
+    }
+
+    @Test("Une erreur de ptzd est remise avec son texte, dans l'ordre d'arrivée, et retenue")
+    func errorWithText() throws {
+        var received: [String] = []
+        client.onError = { code, message in received.append("\(code.rawValue)|\(message)") }
+        try connect()
+        try emit(.error(code: .uvcFailed, message: FocusFailureText.noDetail), on: tailscale)
+        try emit(.error(code: .privacyActive, message: "Vie privée active : commande refusée."), on: tailscale)
+        #expect(received == [
+            "uvcFailed|\(FocusFailureText.noDetail)",
+            "privacyActive|Vie privée active : commande refusée.",
+        ])
+        #expect(client.lastError == .privacyActive)
+    }
+
     @Test("L'état reçu est publié ; une erreur est retenue")
     func receivesState() throws {
         try connect()
