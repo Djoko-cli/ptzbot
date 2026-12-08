@@ -281,9 +281,12 @@ struct TalkbackWatcherObservationTests {
 struct ControllerTalkbackTests {
     @Test("setTalkback diffuse un nouvel état seulement quand la valeur change")
     func publishes() {
+        let camera = FakeCamera()
+        let scheduler = FakeScheduler()
         let controller = PTZController(
-            camera: FakeCamera(), scheduler: FakeScheduler(), ai: FakeAIRunner(), store: MemoryStateStore(),
-            settings: MotionSettings(), isObsbotCenterRunning: { false }, log: { _ in }
+            camera: camera, scheduler: scheduler, ai: FakeAIRunner(), store: MemoryStateStore(),
+            settings: MotionSettings(), isObsbotCenterRunning: { false },
+            focusVideo: FakeFocusVideo(camera: camera, scheduler: scheduler), log: { _ in }
         )
         var published: [StateSnapshot] = []
         controller.onStateChange = { published.append($0) }

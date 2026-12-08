@@ -39,6 +39,7 @@ struct PrivacyReconcilerTests {
             store: store,
             settings: MotionSettings(),
             isObsbotCenterRunning: { false },
+            focusVideo: FakeFocusVideo(camera: camera, scheduler: scheduler),
             log: log.sink
         )
         controller.onClientError = { [errors] in errors.values.append(($0, $1, $2)) }
@@ -1070,7 +1071,8 @@ struct PrivacyReconcilerTests {
         runner.state = .privacy
         let controller = PTZController(
             camera: camera, scheduler: scheduler, ai: runner, store: JSONFileStateStore(url: url, log: { _ in }),
-            settings: MotionSettings(), isObsbotCenterRunning: { false }, log: log.sink
+            settings: MotionSettings(), isObsbotCenterRunning: { false },
+            focusVideo: FakeFocusVideo(camera: camera, scheduler: scheduler), log: log.sink
         )
         controller.cameraPresenceChanged(true)
         #expect(runner.inFlight == .status)

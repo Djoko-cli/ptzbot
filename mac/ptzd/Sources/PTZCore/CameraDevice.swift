@@ -52,4 +52,10 @@ public protocol CameraDevice: AnyObject {
     func setZoom(_ value: Int) throws
     func readPanTilt() throws -> PanTiltPosition
     func readZoom() throws -> Int
+    /// Mise au point manuelle, de 0 (loin : un visage à 2 m est net) à 100 (proche), mesuré le 2026-12-07. Une caméra réelle la refuse tant que l'autofocus est actif :
+    /// l'appelant envoie d'abord `setFocusAuto(false)`.
+    func setFocus(_ value: Int) throws
+    func setFocusAuto(_ on: Bool) throws
+    func readFocusAuto() throws -> Bool
+    func readFocus() throws -> Int
 }

@@ -41,6 +41,8 @@ public final class PTZController {
     private let tracking: TrackingReconciler
     /// Le gardien de la caméra coincée tête baissée (spec caméra coincée § 4).
     private let stuck: StuckCameraGuard
+    /// La mise au point au toucher (spec mise au point § 4 à § 6).
+    private let focus: FocusController
     private let log: LogSink
     private var lastControl: ControlState = .idle
     /// Retour audio de talkd, lu par `TalkbackWatcher` (spec parler § 5).
@@ -54,6 +56,7 @@ public final class PTZController {
         store: any StateStore,
         settings: MotionSettings,
         isObsbotCenterRunning: @escaping @MainActor () -> Bool,
+        focusVideo: any FocusVideoSource,
         log: @escaping LogSink
     ) {
         self.camera = camera
@@ -86,6 +89,8 @@ public final class PTZController {
         self.tracking = tracking
         let stuck = StuckCameraGuard(camera: camera, queue: queue, scheduler: scheduler, log: log)
         self.stuck = stuck
+        let focus = FocusController(camera: camera, scheduler: scheduler, video: focusVideo, log: log)
+        self.focus = focus
         snapshot = StateSnapshot(
             camera: camera.isPresent ? .connected : .absent,
             control: .idle,
@@ -95,7 +100,8 @@ public final class PTZController {
             privacyMode: privacy.mode,
             privacyReason: privacy.reason,
             autoExposure: exposure.published,
-            wakeFailed: stuck.wakeFailed
+            wakeFailed: stuck.wakeFailed,
+            focus: focus.state
         )
         motion.onChange = { [weak self] in self?.publish() }
         zoom.onChange = { [weak self] in self?.publish() }
@@ -127,6 +133,21 @@ public final class PTZController {
         }
         stuck.onChange = { [weak self] in self?.publish() }
         stuck.onClientError = { [weak self] in self?.onClientError?($0, $1, $2) }
+        // Aucun ordre de mise au point pendant la vie privée (voulue, en cours, caméra peut-être en mode natif, vérification
+        // de la position rétablie) : même garde que le recentrage, un seul pilote.
+        focus.canOrder = { [weak self] in self?.privacy.allowsTracking ?? false }
+        focus.onChange = { [weak self] in self?.publish() }
+        focus.onClientError = { [weak self] in self?.onClientError?($0, $1, $2) }
+    }
+
+    /// ptzd démarre : la caméra est rendue à son autofocus, que la session précédente ait pu laisser figé.
+    public func start() {
+        focus.start()
+    }
+
+    /// ptzd s'arrête (SIGTERM de PTZBot, fin du parent) : jamais de caméra laissée en mise au point figée.
+    public func shutdown() {
+        focus.shutdown()
     }
 
     /// Le signal macOS « une app utilise la caméra » (CoreMediaIO), pour le gardien (spec caméra coincée § 4). Il arme le
@@ -142,6 +163,7 @@ public final class PTZController {
     /// fait relire l'état par le gardien.
     public func remoteClientsChanged(_ count: Int) {
         stuck.remoteClients = count
+        focus.remoteClientsChanged(count)
     }
 
     /// Le retour audio devient prêt ou indisponible : l'état est rediffusé si la valeur change.
@@ -206,6 +228,7 @@ public final class PTZController {
         // évité), le suivi voulu relancé s'il est lu coupé (sans effet pendant la vie privée ni sa vérification).
         tracking.reapply(reason: "sortie de veille du Mac", readFirst: true)
         stuck.systemWoke()
+        focus.systemWoke()
     }
 
     /// ptzd démarre sans voir la caméra : son prochain branchement est une mise sous tension, pas un redémarrage de ptzd
@@ -285,14 +308,28 @@ public final class PTZController {
                 exposure.abandonSession()
                 // De même pour une intervention du gardien : plus aucun ordre, repli UVC compris (spec caméra coincée § 4).
                 stuck.privacyRequested()
+                // La mise au point aussi : recherche annulée et autofocus remis avant que l'entrée ne parte, la caméra va
+                // peut-être passer en mode natif et ne doit plus recevoir d'ordre de ce genre.
+                focus.privacyRequested()
             }
-            return privacy.request(on: on, from: client)
+            let refusal = privacy.request(on: on, from: client)
+            if on, refusal != nil, !privacy.isActive {
+                // Entrée annulée (sans SDK, inclinaison refusée) : `onEnded` ne viendra pas, la mise au point reprend la main.
+                focus.privacyEnded()
+            }
+            return refusal
         case let .autoExposure(on):
             // Utilisable pendant la vie privée : le choix est retenu et publié, l'ordre part à la sortie (spec § 6.11).
             guard camera.isPresent else {
                 return (.cameraAbsent, "Caméra débranchée.")
             }
             return exposure.request(on: on, from: client)
+        case let .focusAt(x, y):
+            return focus.focusAt(x: x, y: y, from: client)
+        case let .focusManual(value):
+            return focus.focusManual(value, from: client)
+        case .focusAuto:
+            return focus.focusAuto()
         case let .aiTracking(on):
             if let refusal = refusal() {
                 return refusal
@@ -344,6 +381,7 @@ public final class PTZController {
         }
         privacy.cameraPresenceChanged(present)
         stuck.cameraPresenceChanged(present)
+        focus.cameraPresenceChanged(present)
         if present {
             // La caméra a pu oublier le mode automatique en redémarrant : l'exposition voulue est réappliquée.
             exposure.reapply(reason: "caméra branchée")
@@ -357,6 +395,7 @@ public final class PTZController {
     private func privacyEnded() {
         guard camera.isPresent else { return }
         exposure.privacyEnded()
+        focus.privacyEnded()
     }
 
     /// La vie privée est finie et la position d'avant rétablie : le suivi IA voulu reprend (spec § 6.4 bis).
@@ -413,7 +452,8 @@ public final class PTZController {
             privacyMode: privacy.mode,
             privacyReason: privacy.reason,
             autoExposure: exposure.published,
-            wakeFailed: stuck.wakeFailed
+            wakeFailed: stuck.wakeFailed,
+            focus: focus.state
         )
         guard next != snapshot else { return }
         snapshot = next

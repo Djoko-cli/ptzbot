@@ -77,6 +77,22 @@ public final class UVCCamera: CameraDevice {
         UVCPayload.decodeZoom(try get(UVCPayload.selectorZoomAbsolute, length: 2))
     }
 
+    public func setFocus(_ value: Int) throws {
+        try set(UVCPayload.selectorFocusAbsolute, UVCPayload.focusAbsolute(value))
+    }
+
+    public func setFocusAuto(_ on: Bool) throws {
+        try set(UVCPayload.selectorFocusAuto, UVCPayload.focusAuto(on))
+    }
+
+    public func readFocusAuto() throws -> Bool {
+        UVCPayload.decodeFocusAuto(try get(UVCPayload.selectorFocusAuto, length: 1))
+    }
+
+    public func readFocus() throws -> Int {
+        UVCPayload.decodeFocus(try get(UVCPayload.selectorFocusAbsolute, length: 2))
+    }
+
     private func attachmentChanged(_ nowAttached: Bool) {
         attached = nowAttached
         // Une seule série d'essais à la fois, même après un débranchement-rebranchement rapide.

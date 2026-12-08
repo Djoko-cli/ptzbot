@@ -41,6 +41,29 @@ enum UVCPayload {
         Int(UInt16(bytes[0]) | UInt16(bytes[1]) << 8)
     }
 
+    /// Mesurés sur la Tiny 2 le 2026-12-07 : Focus absolute sur 2 octets (0…100, pas 1, défaut 0),
+    /// Focus auto sur 1 octet (défaut 1).
+    static let selectorFocusAbsolute: UInt8 = 0x06
+    static let selectorFocusAuto: UInt8 = 0x08
+
+    /// 2 octets petit-boutistes, borné à 0…100.
+    static func focusAbsolute(_ value: Int) -> [UInt8] {
+        let clamped = UInt16(min(max(value, 0), 100))
+        return [UInt8(clamped & 0xFF), UInt8(clamped >> 8)]
+    }
+
+    static func focusAuto(_ on: Bool) -> [UInt8] {
+        [on ? 1 : 0]
+    }
+
+    static func decodeFocusAuto(_ bytes: [UInt8]) -> Bool {
+        bytes.first == 1
+    }
+
+    static func decodeFocus(_ bytes: [UInt8]) -> Int {
+        Int(UInt16(bytes[0]) | UInt16(bytes[1]) << 8)
+    }
+
     private static func arcSeconds(_ degrees: Double, range: ClosedRange<Double>) -> Int32 {
         guard degrees.isFinite else { return 0 }
         return Int32(min(max(degrees, range.lowerBound), range.upperBound).rounded()) * 3600

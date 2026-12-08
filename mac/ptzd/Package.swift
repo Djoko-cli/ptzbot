@@ -16,6 +16,7 @@ let package = Package(
             name: "PTZCore",
             dependencies: [.product(name: "NacelleProtocol", package: "NacelleProtocol")]
         ),
+        .target(name: "FocusVideo", dependencies: ["PTZCore"]),
         .target(name: "UVCCamera", dependencies: ["CUVC", "PTZCore"], linkerSettings: [.linkedFramework("CoreMediaIO")]),
         .target(
             name: "PTZAuth",
@@ -25,8 +26,13 @@ let package = Package(
             name: "PTZServer",
             dependencies: ["PTZCore", "PTZAuth", .product(name: "NacelleProtocol", package: "NacelleProtocol")]
         ),
-        .executableTarget(name: "ptzd", dependencies: ["PTZCore", "UVCCamera", "PTZServer", "PTZAuth"]),
+        .executableTarget(name: "ptzd", dependencies: ["PTZCore", "UVCCamera", "PTZServer", "PTZAuth", "FocusVideo"]),
         .testTarget(name: "PTZCoreTests", dependencies: ["PTZCore"]),
+        .testTarget(
+            name: "FocusVideoTests",
+            dependencies: ["FocusVideo", "PTZCore"],
+            resources: [.copy("Resources/mire.mp4")]
+        ),
         .testTarget(name: "UVCCameraTests", dependencies: ["UVCCamera"]),
         .testTarget(
             name: "PTZAuthTests",

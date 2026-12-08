@@ -31,6 +31,7 @@ struct StuckCameraControllerTests {
             store: store,
             settings: MotionSettings(),
             isObsbotCenterRunning: { false },
+            focusVideo: FakeFocusVideo(camera: camera, scheduler: scheduler),
             log: log.sink
         )
         controller.setCameraUse(use)

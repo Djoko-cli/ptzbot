@@ -1,5 +1,12 @@
+import Foundation
 import Testing
 @testable import PTZCore
+
+/// Ordre de mise au point reçu par la caméra simulée.
+enum FocusCommand: Equatable {
+    case value(Int)
+    case auto(Bool)
+}
 
 /// Caméra simulée : enregistre les commandes, peut échouer sur demande.
 @MainActor
@@ -22,6 +29,18 @@ final class FakeCamera: CameraDevice {
     private(set) var relativeCommands: [PanTiltRelative] = []
     private(set) var absoluteCommands: [PanTiltPosition] = []
     private(set) var zoomCommands: [Int] = []
+    /// Mise au point simulée : valeur manuelle, autofocus (actif par défaut, comme la vraie caméra).
+    var focusValue = 0
+    var focusAuto = true
+    /// Les relectures de la mise au point échouent tant que c'est vrai.
+    var failFocusReads = false
+    /// Les ordres `auto(true)` sont refusés tant que c'est vrai (caméra occupée ou en erreur transitoire) ; les autres passent.
+    var refuseAutoOn = false
+    private(set) var focusCommands: [FocusCommand] = []
+    /// Horloge de la caméra simulée (posée par `FakeFocusVideo`) et date de chaque ordre de réglage reçu : le modèle de
+    /// netteté en déduit le retard de la caméra.
+    var now: @MainActor () -> TimeInterval = { 0 }
+    private(set) var focusOrderLog: [(time: TimeInterval, value: Int)] = []
     /// L'invariant des faux (spec § 6.5 bis, « un seul pilote de la position ») : la caméra dit si elle gère seule sa
     /// position (mode natif, bascule, remontée propre). Un ordre UVC qui part alors fait échouer le test, sauf si la
     /// caméra a été rebranchée entre-temps (`FakeAIRunner.powerCycle` la remet éveillée et droite). Posé par
@@ -68,6 +87,45 @@ final class FakeCamera: CameraDevice {
     func readZoom() throws -> Int {
         guard isPresent else { throw CameraError.absent }
         return zoomValue
+    }
+
+    func setFocus(_ value: Int) throws {
+        checkSingleDriver("mise au point \(value)")
+        try checkWrite()
+        focusCommands.append(.value(value))
+        focusOrderLog.append((now(), value))
+        focusValue = min(max(value, 0), 100)
+    }
+
+    func setFocusAuto(_ on: Bool) throws {
+        checkSingleDriver("autofocus \(on)")
+        try checkWrite()
+        if on, refuseAutoOn {
+            throw CameraError.ioKit(-536870212)
+        }
+        focusCommands.append(.auto(on))
+        focusAuto = on
+    }
+
+    func readFocusAuto() throws -> Bool {
+        guard isPresent else { throw CameraError.absent }
+        if failFocusReads {
+            throw CameraError.ioKit(-536870212)
+        }
+        return focusAuto
+    }
+
+    func readFocus() throws -> Int {
+        guard isPresent else { throw CameraError.absent }
+        if failFocusReads {
+            throw CameraError.ioKit(-536870212)
+        }
+        return focusValue
+    }
+
+    /// La caméra reprend l'autofocus d'elle-même (sans ordre reçu, donc hors de `focusCommands`).
+    func revertToAuto() {
+        focusAuto = true
     }
 
     private func checkSingleDriver(_ order: String, sourceLocation: SourceLocation = #_sourceLocation) {

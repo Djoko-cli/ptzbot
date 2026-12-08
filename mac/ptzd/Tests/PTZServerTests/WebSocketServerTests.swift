@@ -29,6 +29,7 @@ struct WebSocketServerTests {
             store: StubStore(),
             settings: MotionSettings(),
             isObsbotCenterRunning: { false },
+            focusVideo: StubFocusVideo(),
             log: { _ in }
         )
     }
@@ -1423,6 +1424,17 @@ final class StubCamera: CameraDevice {
     }
 
     func readZoom() throws -> Int {
+        0
+    }
+
+    func setFocus(_ value: Int) throws {}
+    func setFocusAuto(_ on: Bool) throws {}
+
+    func readFocusAuto() throws -> Bool {
+        true
+    }
+
+    func readFocus() throws -> Int {
         0
     }
 }

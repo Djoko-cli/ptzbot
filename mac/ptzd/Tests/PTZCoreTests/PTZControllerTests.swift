@@ -20,6 +20,7 @@ struct PTZControllerTests {
             store: store,
             settings: MotionSettings(),
             isObsbotCenterRunning: { false },
+            focusVideo: FakeFocusVideo(camera: camera, scheduler: scheduler),
             log: log.sink
         )
     }
@@ -472,6 +473,7 @@ struct PTZControllerExposureTests {
             store: store,
             settings: MotionSettings(),
             isObsbotCenterRunning: { false },
+            focusVideo: FakeFocusVideo(camera: camera, scheduler: scheduler),
             log: log.sink
         )
         controller.onClientError = { [errors] in errors.values.append(($0, $1, $2)) }
@@ -673,6 +675,7 @@ struct PTZControllerExposurePrivacyTests {
             store: store,
             settings: MotionSettings(),
             isObsbotCenterRunning: { false },
+            focusVideo: FakeFocusVideo(camera: camera, scheduler: scheduler),
             log: log.sink
         )
         controller.onClientError = { [errors] in errors.values.append(($0, $1, $2)) }

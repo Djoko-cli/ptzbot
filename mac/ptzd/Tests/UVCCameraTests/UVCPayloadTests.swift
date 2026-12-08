@@ -43,4 +43,23 @@ struct UVCPayloadTests {
         #expect(UVCPayload.zoomAbsolute(-3) == [0, 0])
         #expect(UVCPayload.decodeZoom([0x64, 0x00]) == 100)
     }
+
+    @Test("Mise au point : sélecteurs Focus absolute (0x06) et Focus auto (0x08)")
+    func focusSelectors() {
+        #expect(UVCPayload.selectorFocusAbsolute == 0x06)
+        #expect(UVCPayload.selectorFocusAuto == 0x08)
+    }
+
+    @Test("Mise au point : 2 octets petit-boutistes, bornés à 0…100")
+    func focusAbsolute() {
+        #expect(UVCPayload.focusAbsolute(37) == [0x25, 0x00])
+        #expect(UVCPayload.focusAbsolute(-5) == [0, 0])
+        #expect(UVCPayload.focusAbsolute(300) == [100, 0])
+    }
+
+    @Test("Mise au point auto : un octet, 1 = autofocus actif")
+    func decodeFocusAuto() {
+        #expect(UVCPayload.decodeFocusAuto([1]))
+        #expect(!UVCPayload.decodeFocusAuto([0]))
+    }
 }

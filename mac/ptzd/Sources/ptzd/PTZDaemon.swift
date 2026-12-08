@@ -1,9 +1,22 @@
 import Foundation
 import os
+import FocusVideo
 import PTZAuth
 import PTZCore
 import PTZServer
 import UVCCamera
+
+/// L'arrêt propre de ptzd, branché une fois le contrôleur construit : le surveillant du parent et le gestionnaire de SIGTERM
+/// l'appellent avant `exit(0)`.
+@MainActor
+private final class ShutdownHook {
+    var action: (@MainActor () -> Void)?
+
+    func run() {
+        action?()
+        action = nil
+    }
+}
 
 @main
 struct PTZDaemon {
@@ -47,6 +60,35 @@ struct PTZDaemon {
         if arguments.first == "uvc" {
             exit(UVCDebugCommand.run(Array(arguments.dropFirst()), log: log))
         }
+        if arguments.first == "focus-video" {
+            // Lit config.json pour l'adresse de go2rtc et le nom du flux, sans lancer le service.
+            let config: PTZConfig
+            do {
+                config = try PTZConfig.load(from: supportDirectory.appending(path: "config.json"))
+            } catch {
+                log("config.json absent ou invalide : \(error)")
+                exit(78)
+            }
+            exit(FocusVideoCommand.run(Array(arguments.dropFirst()), config: config, log: log))
+        }
+        if arguments.first == "focus" {
+            // Parle au service par 127.0.0.1 : le port est lu dans config.json.
+            guard let request = FocusCommand.parse(Array(arguments.dropFirst())) else {
+                log(FocusCommand.usage)
+                exit(2)
+            }
+            let config: PTZConfig
+            do {
+                config = try PTZConfig.load(from: supportDirectory.appending(path: "config.json"))
+            } catch {
+                log("config.json absent ou invalide : \(error)")
+                exit(78)
+            }
+            Task {
+                exit(await FocusCommand.run(request, port: config.port))
+            }
+            dispatchMain()
+        }
         if let command = arguments.first, AuthCommand.names.contains(command) {
             let result = AuthCommand.run(arguments, authority: DeviceAuthority(directory: supportDirectory))
             print(result.output)
@@ -71,9 +113,12 @@ struct PTZDaemon {
             log("PTZBot s'est arrêté : ptzd s'arrête.")
             exit(0)
         }
+        // Le contrôleur n'existe pas encore : l'arrêt propre (autofocus remis) passe par cette boîte, remplie plus bas.
+        let shutdown = ShutdownHook()
         let parentWatcher = options.parent.map { pid in
             ParentWatcher(pid: pid) {
                 log("PTZBot s'est arrêté : ptzd s'arrête.")
+                shutdown.run()
                 exit(0)
             }
         }
@@ -129,8 +174,25 @@ struct PTZDaemon {
             store: JSONFileStateStore(url: supportDirectory.appending(path: "state.json"), log: { write($0) }),
             settings: config.motion,
             isObsbotCenterRunning: { ObsbotCenterDetector.isRunning() },
+            // Le lecteur du flux local de go2rtc : ouvert seulement quand un iPhone est là ou qu'une recherche tourne.
+            focusVideo: Go2rtcVideoReader(
+                api: config.go2rtcAPI, stream: config.streamName, configuration: .ephemeral,
+                scheduler: scheduler, log: log
+            ),
             log: log
         )
+        shutdown.action = { controller.shutdown() }
+        // SIGTERM (PTZBot arrête ptzd) : l'autofocus est remis avant de sortir, jamais de caméra laissée figée.
+        signal(SIGTERM, SIG_IGN)
+        let termination = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        termination.setEventHandler {
+            MainActor.assumeIsolated {
+                log("SIGTERM reçu : ptzd s'arrête.")
+                shutdown.run()
+                exit(0)
+            }
+        }
+        termination.resume()
         camera.onPresenceChange = { controller.cameraPresenceChanged($0) }
         // « Une app utilise la caméra », lu par CoreMediaIO sans accès caméra : pour le gardien (spec caméra coincée § 4).
         let cameraUse = CMIOCameraUseMonitor()
@@ -184,10 +246,11 @@ struct PTZDaemon {
             // Une caméra absente au démarrage, puis branchée, sort d'une mise sous tension (pas du mode natif de PTZBot).
             controller.cameraAbsentAtStartup()
         }
+        controller.start()
         server.start()
         talkbackWatcher.start()
         wakeWatcher.start()
-        withExtendedLifetime((camera, cameraUse, controller, server, parentWatcher, serviceLock, voiceSink, talkbackWatcher, wakeWatcher)) {
+        withExtendedLifetime((camera, cameraUse, controller, server, parentWatcher, serviceLock, voiceSink, talkbackWatcher, wakeWatcher, termination)) {
             dispatchMain()
         }
     }

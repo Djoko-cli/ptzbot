@@ -26,6 +26,9 @@ struct ClientMessageTests {
         .autoExposure(on: true),
         .autoExposure(on: false),
         .recenter,
+        .focusAt(x: 0.25, y: 0.75),
+        .focusManual(value: 0.4),
+        .focusAuto,
     ])
     func roundTrip(_ message: ClientMessage) throws {
         let text = try NacelleCodec.encode(message)
@@ -58,6 +61,33 @@ struct ClientMessageTests {
     func recenterFormat() throws {
         #expect(try NacelleCodec.encode(ClientMessage.recenter) == #"{"type":"recenter"}"#)
         #expect(try NacelleCodec.decodeClient(#"{"type":"recenter"}"#) == .recenter)
+    }
+
+    @Test("focusAt, focusManual et focusAuto s'écrivent avec leur type et leurs champs")
+    func focusFormat() throws {
+        #expect(try NacelleCodec.encode(ClientMessage.focusAt(x: 0.25, y: 0.75)) == #"{"type":"focusAt","x":0.25,"y":0.75}"#)
+        #expect(try NacelleCodec.encode(ClientMessage.focusManual(value: 0.4)) == #"{"type":"focusManual","value":0.4}"#)
+        #expect(try NacelleCodec.encode(ClientMessage.focusAuto) == #"{"type":"focusAuto"}"#)
+        #expect(try NacelleCodec.decodeClient(#"{"type":"focusAuto"}"#) == .focusAuto)
+    }
+
+    @Test("Les valeurs de mise au point hors de 0…1 sont ramenées dans la plage au décodage")
+    func focusClamped() throws {
+        #expect(try NacelleCodec.decodeClient(#"{"type":"focusAt","x":-0.5,"y":3}"#) == .focusAt(x: 0, y: 1))
+        #expect(try NacelleCodec.decodeClient(#"{"type":"focusManual","value":1.5}"#) == .focusManual(value: 1))
+        #expect(try NacelleCodec.decodeClient(#"{"type":"focusManual","value":-2}"#) == .focusManual(value: 0))
+    }
+
+    @Test("Un NaN ou un champ manquant donne une erreur de décodage", arguments: [
+        #"{"type":"focusAt","x":NaN,"y":0.5}"#,
+        #"{"type":"focusAt","x":0.5}"#,
+        #"{"type":"focusAt","y":0.5}"#,
+        #"{"type":"focusManual"}"#,
+        #"{"type":"focusManual","value":NaN}"#,
+        #"{"type":"focusManual","value":"nan"}"#,
+    ])
+    func focusInvalid(text: String) {
+        #expect(throws: (any Error).self) { try NacelleCodec.decodeClient(text) }
     }
 
     @Test("forgetMe s'écrit avec son seul type")
@@ -300,6 +330,67 @@ struct ServerMessageTests {
         #expect(decoded.autoExposure == nil)
         var expected = snapshot
         expected.autoExposure = nil
+        #expect(decoded == expected)
+    }
+
+    @Test("focus : chaque cas s'écrit en objet {mode, value?, reason?} et se relit", arguments: [
+        (FocusState.auto, #""focus":{"mode":"auto"}"#),
+        (.searching, #""focus":{"mode":"searching"}"#),
+        (.locked(0.42), #""focus":{"mode":"locked","value":0.42}"#),
+        (.manual(0.3), #""focus":{"mode":"manual","value":0.3}"#),
+        (.unavailable(.videoStopped), #""focus":{"mode":"unavailable","reason":"videoStopped"}"#),
+    ])
+    func focusPresent(value: FocusState, expected: String) throws {
+        var snapshot = Self.known
+        snapshot.focus = value
+        let text = try NacelleCodec.encode(ServerMessage.state(snapshot))
+        #expect(text.contains(expected))
+        #expect(try NacelleCodec.decodeServer(text) == .state(snapshot))
+    }
+
+    @Test("focus : absent (ancien ptzd), il n'est pas écrit et se lit nil, le reste de l'état reste lisible")
+    func focusAbsent() throws {
+        let text = #"{"aiTracking":"off","camera":"connected","control":"ready","moving":false,"pan":0,"privacy":false,"tilt":0,"type":"state","zoom":0}"#
+        guard case let .state(snapshot) = try NacelleCodec.decodeServer(text) else {
+            Issue.record("state attendu")
+            return
+        }
+        #expect(snapshot.focus == nil)
+        #expect(snapshot.camera == .connected)
+        #expect(try !NacelleCodec.encode(ServerMessage.state(snapshot)).contains("focus"))
+    }
+
+    @Test("Un mode de focus inconnu (un futur ptzd) se lit nil : l'état reste lisible")
+    func focusUnknownMode() throws {
+        var snapshot = Self.known
+        snapshot.focus = .auto
+        let text = try NacelleCodec.encode(ServerMessage.state(snapshot))
+        let future = text.replacingOccurrences(of: #""mode":"auto""#, with: #""mode":"futur""#)
+        #expect(future != text)
+        guard case let .state(decoded) = try NacelleCodec.decodeServer(future) else {
+            Issue.record("state attendu")
+            return
+        }
+        #expect(decoded.focus == nil)
+        var expected = snapshot
+        expected.focus = nil
+        #expect(decoded == expected)
+    }
+
+    @Test("Une raison d'indisponibilité inconnue (un futur ptzd) se lit unavailable(unknown) : le champ focus reste lu")
+    func focusUnknownReason() throws {
+        var snapshot = Self.known
+        snapshot.focus = .unavailable(.noDetail)
+        let text = try NacelleCodec.encode(ServerMessage.state(snapshot))
+        let future = text.replacingOccurrences(of: #""reason":"noDetail""#, with: #""reason":"futur""#)
+        #expect(future != text)
+        guard case let .state(decoded) = try NacelleCodec.decodeServer(future) else {
+            Issue.record("state attendu")
+            return
+        }
+        #expect(decoded.focus == .unavailable(.unknown))
+        var expected = snapshot
+        expected.focus = .unavailable(.unknown)
         #expect(decoded == expected)
     }
 

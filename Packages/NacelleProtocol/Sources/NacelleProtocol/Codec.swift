@@ -31,7 +31,7 @@ public enum NacelleCodec {
 
 extension ClientMessage: Codable {
     private enum CodingKeys: String, CodingKey {
-        case type, pan, tilt, value, on, pairingID, publicKey, name, proof, deviceID, signature, id, sdp
+        case type, pan, tilt, value, on, pairingID, publicKey, name, proof, deviceID, signature, id, sdp, x, y
     }
 
     public init(from decoder: any Decoder) throws {
@@ -85,6 +85,15 @@ extension ClientMessage: Codable {
             self = .autoExposure(on: try container.decode(Bool.self, forKey: .on))
         case "recenter":
             self = .recenter
+        case "focusAt":
+            self = .focusAt(
+                x: Self.fraction(try container.decode(Double.self, forKey: .x)),
+                y: Self.fraction(try container.decode(Double.self, forKey: .y))
+            )
+        case "focusManual":
+            self = .focusManual(value: Self.fraction(try container.decode(Double.self, forKey: .value)))
+        case "focusAuto":
+            self = .focusAuto
         default:
             throw NacelleProtocolError.unknownType(type)
         }
@@ -146,18 +155,79 @@ extension ClientMessage: Codable {
             try container.encode(on, forKey: .on)
         case .recenter:
             try container.encode("recenter", forKey: .type)
+        case let .focusAt(x, y):
+            try container.encode("focusAt", forKey: .type)
+            try container.encode(x, forKey: .x)
+            try container.encode(y, forKey: .y)
+        case let .focusManual(value):
+            try container.encode("focusManual", forKey: .type)
+            try container.encode(value, forKey: .value)
+        case .focusAuto:
+            try container.encode("focusAuto", forKey: .type)
         }
     }
 
     private static func unit(_ value: Double) -> Double {
         min(max(value, -1), 1)
     }
+
+    /// Ramène dans 0…1 (point d'image ou position de mise au point).
+    private static func fraction(_ value: Double) -> Double {
+        min(max(value, 0), 1)
+    }
+}
+
+extension FocusState: Codable {
+    private enum CodingKeys: String, CodingKey {
+        case mode, value, reason
+    }
+
+    /// Un mode inconnu (un futur ptzd) lève une erreur : `StateSnapshot` la lit nil.
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let mode = try container.decode(String.self, forKey: .mode)
+        switch mode {
+        case "auto":
+            self = .auto
+        case "searching":
+            self = .searching
+        case "locked":
+            self = .locked(try container.decode(Double.self, forKey: .value))
+        case "manual":
+            self = .manual(try container.decode(Double.self, forKey: .value))
+        case "unavailable":
+            // Une raison inconnue (un futur ptzd) ne fait pas tomber le champ : elle se lit `unknown`.
+            let reason = try container.decode(String.self, forKey: .reason)
+            self = .unavailable(FocusUnavailableReason(rawValue: reason) ?? .unknown)
+        default:
+            throw NacelleProtocolError.unknownType(mode)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .auto:
+            try container.encode("auto", forKey: .mode)
+        case .searching:
+            try container.encode("searching", forKey: .mode)
+        case let .locked(value):
+            try container.encode("locked", forKey: .mode)
+            try container.encode(value, forKey: .value)
+        case let .manual(value):
+            try container.encode("manual", forKey: .mode)
+            try container.encode(value, forKey: .value)
+        case let .unavailable(reason):
+            try container.encode("unavailable", forKey: .mode)
+            try container.encode(reason, forKey: .reason)
+        }
+    }
 }
 
 extension StateSnapshot: Codable {
     private enum CodingKeys: String, CodingKey {
         case camera, control, privacy, pan, tilt, zoom, moving, aiTracking, talkback, privacyMode, privacyReason, autoExposure,
-             wakeFailed
+             wakeFailed, focus
     }
 
     public init(from decoder: any Decoder) throws {
@@ -182,7 +252,9 @@ extension StateSnapshot: Codable {
             // Absent chez un ptzd d'avant l'exposition automatique, et nil aussi pour une valeur inconnue (spec § 6.11).
             autoExposure: (try? container.decodeIfPresent(AutoExposure.self, forKey: .autoExposure)),
             // Absent chez un ptzd d'avant le gardien, et omis quand il est faux.
-            wakeFailed: (try? container.decodeIfPresent(Bool.self, forKey: .wakeFailed)) ?? false
+            wakeFailed: (try? container.decodeIfPresent(Bool.self, forKey: .wakeFailed)) ?? false,
+            // Absent chez un ptzd d'avant la mise au point au toucher, et nil aussi pour un mode inconnu.
+            focus: (try? container.decodeIfPresent(FocusState.self, forKey: .focus))
         )
     }
 
@@ -206,6 +278,7 @@ extension StateSnapshot: Codable {
         if wakeFailed {
             try container.encode(true, forKey: .wakeFailed)
         }
+        try container.encodeIfPresent(focus, forKey: .focus)
     }
 }
 

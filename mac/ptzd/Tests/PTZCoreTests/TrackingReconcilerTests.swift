@@ -33,6 +33,7 @@ struct TrackingReconcilerTests {
             store: store,
             settings: MotionSettings(),
             isObsbotCenterRunning: { false },
+            focusVideo: FakeFocusVideo(camera: camera, scheduler: scheduler),
             log: log.sink
         )
         controller.onClientError = { [errors] in errors.values.append(($0, $1, $2)) }

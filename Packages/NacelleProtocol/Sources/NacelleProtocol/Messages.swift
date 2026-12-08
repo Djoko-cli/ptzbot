@@ -43,6 +43,12 @@ public enum ClientMessage: Equatable, Sendable {
     /// Réveille la caméra si elle dort, puis remet la nacelle au centre, 0°/0° (bouton « Recentrer », spec caméra coincée
     /// § 5). Refusé pendant la vie privée et caméra absente.
     case recenter
+    /// Mise au point au toucher : point dans l'image entière, 0…1, origine en haut à gauche.
+    case focusAt(x: Double, y: Double)
+    /// Mise au point manuelle : 0 = loin, 1 = près.
+    case focusManual(value: Double)
+    /// Rend la mise au point à l'autofocus de la caméra.
+    case focusAuto
 }
 
 /// Présence de la caméra côté Mac.
@@ -73,6 +79,26 @@ public enum AutoExposure: String, Codable, Sendable {
     case off
     /// ptzd ne peut pas la tenir : pas d'`obsbot-ai` (SDK absent), ou `obsbot-ai` d'avant l'exposition automatique.
     case unavailable
+}
+
+/// Mise au point telle que ptzd la publie.
+public enum FocusState: Equatable, Sendable {
+    case auto
+    case searching
+    case locked(Double)
+    case manual(Double)
+    case unavailable(FocusUnavailableReason)
+}
+
+/// Pourquoi la mise au point au toucher est indisponible. `noDetail` et `videoStopped` restent publiés jusqu'au
+/// prochain ordre ou à la relecture qui voit l'autofocus revenu.
+public enum FocusUnavailableReason: String, Codable, Sendable {
+    case noCamera
+    case videoStopped
+    case noDetail
+    case privacy
+    /// Une raison d'un ptzd plus récent : ptzd ne l'écrit jamais, le décodage la donne pour une valeur qu'il ne connaît pas.
+    case unknown
 }
 
 /// La trame « voix » : seul message binaire du protocole, de l'app vers ptzd (spec parler § 4).
@@ -209,6 +235,15 @@ public enum ExposureFailureText {
     public static let deactivateFailed = "L'exposition automatique n'a pas pu être désactivée : la caméra est restée en automatique."
 }
 
+/// Les messages `uvcFailed` de la mise au point au toucher (spec § 4.6). ptzd les envoie tels quels ; les apps les
+/// reconnaissent par ces textes partagés pour montrer leur propre traduction (comme `AIFailureText`).
+public enum FocusFailureText {
+    /// Aucun contraste à mesurer sur la zone touchée.
+    public static let noDetail = "Mise au point impossible sur cette zone."
+    /// Le flux vidéo local est arrêté : rien à mesurer.
+    public static let videoStopped = "Mise au point au toucher indisponible : vidéo arrêtée sur le Mac."
+}
+
 /// État complet publié par ptzd.
 public struct StateSnapshot: Equatable, Sendable {
     public var camera: CameraPresence
@@ -233,6 +268,8 @@ public struct StateSnapshot: Equatable, Sendable {
     /// Le gardien de ptzd n'arrive plus à réveiller la caméra (deux échecs de suite) : à débrancher et rebrancher (spec
     /// caméra coincée § 4). Faux chez un ptzd d'avant ce champ.
     public var wakeFailed: Bool
+    /// Mise au point au toucher ; nil chez un ptzd d'avant ce champ.
+    public var focus: FocusState?
 
     public init(
         camera: CameraPresence,
@@ -247,7 +284,8 @@ public struct StateSnapshot: Equatable, Sendable {
         privacyMode: PrivacyMode? = nil,
         privacyReason: PrivacyReason? = nil,
         autoExposure: AutoExposure? = nil,
-        wakeFailed: Bool = false
+        wakeFailed: Bool = false,
+        focus: FocusState? = nil
     ) {
         self.camera = camera
         self.control = control
@@ -262,6 +300,7 @@ public struct StateSnapshot: Equatable, Sendable {
         self.privacyReason = privacyReason
         self.autoExposure = autoExposure
         self.wakeFailed = wakeFailed
+        self.focus = focus
     }
 }
 
