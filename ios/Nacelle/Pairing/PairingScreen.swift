@@ -65,6 +65,7 @@ struct PairingScreen: View {
         .sheet(isPresented: $showSettings) {
             SettingsView(
                 settings: $model.settings,
+                focusSliderShown: $model.focusSliderShown,
                 isPaired: model.ptz.isPaired,
                 onPair: { model.pair(with: $0) },
                 onForget: { model.forgetPairing() }

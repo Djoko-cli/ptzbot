@@ -34,16 +34,26 @@ struct ControlScreen: View {
         !clean || model.recording != .idle
     }
 
-    /// Le badge d'enregistrement et le bandeau, côte à côte (paysage).
+    /// Le badge d'enregistrement, le badge « VERROUILLAGE AF » et le bandeau, côte à côte (paysage).
     private var landscapeStatusRow: some View {
         HStack(spacing: 10) {
             if case let .recording(since) = model.recording {
                 RecordingBadge(since: since)
             }
+            if model.focusLockShown {
+                focusLockBadge
+            }
             if let banner {
                 banner
             }
         }
+    }
+
+    /// « VERROUILLAGE AF » (spec mise au point § 4) : il reste en mode épuré, comme le badge d'enregistrement ; le toucher
+    /// rend l'autofocus.
+    private var focusLockBadge: some View {
+        FocusLockBadge { model.returnToAutofocus() }
+            .transition(.opacity)
     }
 
     private var banner: BannerView? {
@@ -64,8 +74,13 @@ struct ControlScreen: View {
             ZoomableVideoView(
                 session: model.video,
                 tapLabel: clean ? "Afficher les commandes" : "Masquer les commandes",
-                onTap: { withAnimation(.easeInOut(duration: 0.25)) { model.toggleCleanFeed() } }
+                onTap: { withAnimation(.easeInOut(duration: 0.25)) { model.toggleCleanFeed() } },
+                focusEnabled: model.focusTouchEnabled,
+                focusSquare: model.focusTouch.square,
+                onFocus: { model.focus(at: $0) }
             )
+            // Un petit choc à l'appui long reconnu, comme l'Appareil photo.
+            .sensoryFeedback(.impact(weight: .light), trigger: model.focusTouch.square?.id) { _, new in new != nil }
             VStack {
                 ZStack(alignment: .top) {
                     // Masqués sans quitter la mise en page : le bouton rec garde sa place en mode épuré.
@@ -110,6 +125,10 @@ struct ControlScreen: View {
                 if bannerOnOwnRow, case let .recording(since) = model.recording {
                     RecordingBadge(since: since)
                 }
+                // Portrait : « VERROUILLAGE AF », en dessous, au centre.
+                if bannerOnOwnRow, model.focusLockShown {
+                    focusLockBadge
+                }
                 Spacer()
                 HStack(alignment: .bottom) {
                     JoystickView(
@@ -130,15 +149,28 @@ struct ControlScreen: View {
                     )
                     .hiddenInCleanFeed(clean)
                     Spacer()
-                    ZoomSlider(
-                        value: model.ptz.state?.zoom,
-                        isEnabled: model.controlsEnabled,
-                        onChange: { model.ptz.setZoom($0) }
-                    )
+                    HStack(alignment: .bottom, spacing: 12) {
+                        // La réglette de mise au point, à gauche du zoom, si elle est voulue dans les Réglages.
+                        if model.focusSliderVisible {
+                            FocusSlider(
+                                value: model.focusValue,
+                                isAuto: model.focusIsAuto,
+                                isEnabled: model.focusTouchEnabled,
+                                onChange: { model.setFocusManual($0) },
+                                onAuto: { model.returnToAutofocus() }
+                            )
+                        }
+                        ZoomSlider(
+                            value: model.ptz.state?.zoom,
+                            isEnabled: model.controlsEnabled,
+                            onChange: { model.ptz.setZoom($0) }
+                        )
+                    }
                     .hiddenInCleanFeed(clean)
                 }
             }
             .padding(20)
+            .animation(.easeInOut(duration: 0.2), value: model.focusLockShown)
         }
         .statusBarHidden(clean)
         .persistentSystemOverlays(clean ? .hidden : .automatic)
@@ -150,6 +182,7 @@ struct ControlScreen: View {
         .sheet(isPresented: $showSettings) {
             SettingsView(
                 settings: $model.settings,
+                focusSliderShown: $model.focusSliderShown,
                 isPaired: model.ptz.isPaired,
                 onPair: { model.pair(with: $0) },
                 onForget: { model.forgetPairing() }

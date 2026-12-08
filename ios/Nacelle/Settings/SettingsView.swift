@@ -1,9 +1,12 @@
 import NacelleProtocol
 import SwiftUI
 
-/// Réglages : l'adresse du Mac en repli et l'appairage (spec découverte et QR § 8.1).
+/// Réglages : l'adresse du Mac en repli, l'appairage (spec découverte et QR § 8.1) et la réglette de mise au point (spec mise
+/// au point § 4).
 struct SettingsView: View {
     @Binding var settings: ConnectionSettings
+    /// Appliqué tout de suite, comme un interrupteur des Réglages d'iOS : il ne touche pas à la connexion.
+    @Binding var focusSliderShown: Bool
     let isPaired: Bool
     let onPair: (PairingLink) -> Void
     let onForget: () -> Void
@@ -54,6 +57,13 @@ struct SettingsView: View {
                     Text("Appairage")
                 } footer: {
                     Text("Sur le Mac, ouvrez PTZBot › Appairer un iPhone… pour afficher un QR code, valable 5 min.")
+                }
+                Section {
+                    Toggle("Réglette de mise au point", isOn: $focusSliderShown)
+                } header: {
+                    Text("Mise au point")
+                } footer: {
+                    Text("Affiche une réglette jaune à gauche du zoom pour régler la mise au point à la main. Avec ou sans elle, un appui long sur la vidéo fait la mise au point à cet endroit.")
                 }
             }
             .navigationTitle("Réglages")
