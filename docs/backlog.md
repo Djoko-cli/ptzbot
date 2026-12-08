@@ -213,7 +213,7 @@ Au banc de la phase 2 de la mise au point au toucher, l'autofocus est resté fig
 À la prochaine occurrence, **avant de débrancher** :
 - relire `ptzd uvc focus get` (version installée de PTZBot, `Contents/Helpers/ptzd`) et l'heure ;
 - relever les journaux de ptzd et de go2rtc (`~/Library/Logs/obsbot-nacelle/`) sur les cinq minutes d'avant, et les gestes faits avant (appuis, fermeture de l'app, FaceTime, Maison) ;
-- essayer l'autofocus par le SDK (l'instrument `obsbot-ai focus-auto` du banc, gardé hors du dépôt) et regarder si l'image suit ;
+- essayer l'autofocus par le SDK (l'instrument `obsbot-ai focus-auto` du banc, gardé hors du dépôt dans `.superpowers/autofocus-fige/`, avec le registre du banc et les scripts de suivi) et regarder si l'image suit ;
 - puis seulement débrancher la caméra.
 
 Pistes non éprouvées : un état du micrologiciel venu d'une chute d'alimentation (hub de l'écran, note de la caméra coincée) ; une combinaison de gestes plus longue que ceux rejoués.

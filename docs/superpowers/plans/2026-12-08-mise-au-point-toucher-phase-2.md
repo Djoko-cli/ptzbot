@@ -103,7 +103,7 @@ Résultats (registre `banc.md` de l'espace du plan) : tous les passages tenus à
 
 ### Tâche 8 : clôture
 
-- [ ] Report sur `main` en quelques commits clairs ; relecture finale par Opus ; push.
-- [ ] Case « Phase 2 » cochée dans la spec, § 9 complété ; contrôle Jalons.
+- [x] Report sur `main` en quelques commits clairs ; relecture finale par Opus ; push. Relecture finale (Opus, sur `e79f9ea`, 17 tours, 2,74 M jetons relus pour 2,31 à 2,63 M estimés) : 1 important (réglette qui disparaissait pendant chaque connexion) et 1 mineur (plan), corrigés et repliés dans leurs commits ; 320 tests en 25 suites à la tête et au premier commit seul ; `main` poussé de `c4054c9` à `00f2abd`.
+- [x] Case « Phase 2 » cochée dans la spec, § 9 complété ; contrôle Jalons (frise à 100 %, les deux phases terminées ; l'avertissement « Lecture incomplète » sur d'anciens plans existait avant la phase).
 - [x] Ligne bilingue prête dans `NOTES-VERSIONS.md` (section 1.3.0, non publiée) ; version et publication décidées avec Djoko.
-- [ ] Inventaire de l'arbre ignoré de la copie, copie sans écraser, puis rangement soumis à Djoko (plans-djoko, règle 20).
+- [x] Inventaire de l'arbre ignoré de la copie, copie sans écraser, puis rangement soumis à Djoko (plans-djoko, règle 20). Rien d'unique dans les copies ; le registre du banc et les instruments du blocage copiés dans `.superpowers/autofocus-fige/` (local).
