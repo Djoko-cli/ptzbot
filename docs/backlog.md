@@ -192,6 +192,8 @@ Constat de Djoko : après une longue veille du Mac, le suivi IA ne revient pas, 
 
 ## Toucher pour faire la mise au point (app iOS, demande de Djoko, 02/11/2026)
 
+**Statut :** fait (08/12/2026), pour la 1.3.0 : spec `docs/superpowers/specs/2026-12-07-mise-au-point-toucher-design.md`, phases 1 (ptzd) et 2 (app iOS) passées au banc (passage en 4G reporté par Djoko). Risque ouvert : l'autofocus figé, entrée ci-dessous.
+
 Un toucher sur la vidéo de PTZBot iOS pour faire la mise au point sur ce point de l'image, comme dans l'app Appareil photo : un repère carré à l'endroit touché, puis la caméra fait le point. Sans conflit avec le joystick, le tap du mode épuré, le double tap et le pincement du zoom de l'affichage (geste à choisir : appui long, ou toucher en mode dédié).
 
 Ce que le SDK offre, lu le 02/11 (à confirmer sur la caméra) :
@@ -203,6 +205,27 @@ Ce que le SDK offre, lu le 02/11 (à confirmer sur la caméra) :
 - à défaut, proposer à Djoko une approximation : toucher un visage pour la mise au point sur visage, ou une mise au point manuelle réglée par un curseur, avec retour à l'autofocus ;
 - passer par ptzd, dans la même file que la vie privée, l'exposition et le suivi IA ; la vie privée reste prioritaire ;
 - tenir compte du zoom de l'affichage : convertir le point touché dans les coordonnées de l'image entière.
+
+## Autofocus de la caméra figé après un retour à l'autofocus (banc du 08/12/2026)
+
+Au banc de la phase 2 de la mise au point au toucher, l'autofocus est resté figé deux fois après un retour à l'autofocus de ptzd (« Focus auto » relu à 1, l'image ne suit plus) ; seul un débranchement de la caméra l'a levé. Quatorze essais à un seul facteur ne l'ont pas reproduit (ordre UVC, durée en manuel, suivi IA, vie privée, fermeture de l'app, capture qui démarre) : intermittent, cause inconnue. Risque accepté par Djoko le 08/12 (spec, § 7).
+
+À la prochaine occurrence, **avant de débrancher** :
+- relire `ptzd uvc focus get` (version installée de PTZBot, `Contents/Helpers/ptzd`) et l'heure ;
+- relever les journaux de ptzd et de go2rtc (`~/Library/Logs/obsbot-nacelle/`) sur les cinq minutes d'avant, et les gestes faits avant (appuis, fermeture de l'app, FaceTime, Maison) ;
+- essayer l'autofocus par le SDK (l'instrument `obsbot-ai focus-auto` du banc, gardé hors du dépôt) et regarder si l'image suit ;
+- puis seulement débrancher la caméra.
+
+Pistes non éprouvées : un état du micrologiciel venu d'une chute d'alimentation (hub de l'écran, note de la caméra coincée) ; une combinaison de gestes plus longue que ceux rejoués.
+
+## Plantage de go2rtc à la fermeture du lecteur de ptzd (08/12/2026)
+
+Au banc du 08/12, au moment où ptzd fermait son lecteur du flux local (`/api/stream.mp4`, 30 s après le départ du dernier iPhone), go2rtc 1.9.14 a planté (« panic: runtime error: invalid memory address or nil pointer dereference », dans l'écriture du flux mp4 vers le client qui part) ; PTZBot l'a relancé en 1 s, la vidéo de Maison s'est coupée le temps de la reprise. Vu une fois sur les fermetures de la journée.
+
+À faire :
+- d'abord la version : comparer go2rtc 1.9.14 à la dernière publiée et chercher ce plantage dans son journal des changements et ses tickets ;
+- sinon, côté ptzd : une fermeture qui ne laisse pas go2rtc écrire vers une connexion fermée (à concevoir, après lecture du code de go2rtc) ;
+- go2rtc ne se change qu'avec l'accord de Djoko.
 
 ## Noms des services dans la barre des menus de PTZBot (demande de Djoko, 02/11/2026)
 

@@ -5,7 +5,7 @@ Date : 07/12/2026. Conception validée en conversation avec Djoko (05/11, puis 0
 ## Feuille de route
 
 - [x] Phase 1 : mesures et socle ptzd (mise au point UVC, lecteur du flux local, recherche par contraste, messages du protocole)
-- [ ] Phase 2 : app iOS (appui long, carré jaune, badge « VERROUILLAGE AF », réglette et son réglage)
+- [x] Phase 2 : app iOS (appui long, carré jaune, badge « VERROUILLAGE AF », réglette et son réglage)
 
 ## 1. Intention
 
@@ -44,6 +44,8 @@ Pour Djoko, l'expérience native prime : l'interface reprend celle de l'Appareil
 | Décodage du flux 1080p : environ 14 % d'un cœur en logiciel, 6 % par VideoToolbox (ffmpeg, réduction à 640 × 360 comprise). | Constaté le 07/12 ; à remesurer avec le lecteur de ptzd. |
 | go2rtc encode en H.264 (`h264_videotoolbox`), une image clé par seconde, sans image B, et son API écoute sur 127.0.0.1 sans mot de passe ; le flux est préchargé. | Constaté (`Go2RTCConfig.swift`). |
 | Quand go2rtc est éteint, il n'y a pas de flux local à lire. | Constaté (même fichier). |
+| Rendu par l'ordre UVC « Focus auto », l'autofocus suit de nouveau la scène (objet de 30 cm à 1 m) dans quatorze essais ; deux fois, il est resté figé avec « Focus auto » relu à 1, et seul un débranchement de la caméra l'a levé (ni l'ordre UVC, ni l'autofocus du SDK). Cause inconnue : ni l'ordre UVC, ni la durée en manuel, ni le suivi IA, ni la vie privée, ni la fermeture de l'app, ni une capture qui démarre ne le reproduisent seuls. | Constaté au banc de la phase 2, le 08/12 (registre de la phase 2, `banc.md`). |
+| La fermeture du lecteur de ptzd (`/api/stream.mp4`) a fait planter go2rtc 1.9.14 (accès mémoire invalide en écrivant vers le client qui part) ; PTZBot l'a relancé en 1 s. | Constaté une fois le 08/12 (journal de go2rtc). |
 
 ## 3. Approches
 
@@ -115,6 +117,8 @@ Sur la vidéo de l'app iOS :
 | Le décodage continu, tant qu'un iPhone est connecté, charge le Mac. | Supposé faible (6 % d'un cœur par VideoToolbox avec ffmpeg). | Mesure au banc avec le lecteur de ptzd. |
 | La mise au point UVC contrarie go2rtc (flux coupé, image figée). | Supposé. | Essai en phase 1, Maison ouverte pendant la recherche. |
 | Le suivi IA bouge la caméra pendant la recherche. | Supposé. | Accepté (§ 5) ; à observer au banc. |
+| L'autofocus reste figé après un retour à l'autofocus (anti-but : caméra figée pour FaceTime ou Maison). | Constaté deux fois le 08/12, intermittent, cause inconnue (§ 2). | Risque ouvert, accepté par Djoko le 08/12 : protocole de relevé et instruments prêts (backlog) ; en attendant, débrancher la caméra rétablit l'autofocus. |
+| La fermeture du lecteur de ptzd fait planter go2rtc 1.9.14 (vidéo de Maison coupée environ 1 s). | Constaté une fois le 08/12. | Tâche au backlog : version de go2rtc d'abord, puis fermeture du lecteur côté ptzd. |
 
 ## 8. Ce qui reste au constructeur
 
@@ -127,3 +131,4 @@ L'algorithme exact (pas, nombre d'images par mesure, seuil), le choix RTSP ou HT
 - **Phase 1, banc fait le 08/12** (registre de la phase) : tous les passages ci-dessous tiennent ; retour à l'autofocus vérifié à 30 s sans iPhone et à l'arrêt de PTZBot (SIGTERM). Déroulé prévu :
 - **Phase 1, ensuite** : retard et première image remesurés avec le lecteur de ptzd ; recherche lancée par une commande de débogage de ptzd sur deux plans éclairés (tasse devant, Djoko derrière), cinq fois sur chaque plan lecteur ouvert, et une fois lecteur fermé, durée et plan net relevés par l'image ; Maison ouverte pendant la recherche, sans coupure ; processeur du lecteur relevé.
 - **Phase 2** : sur l'iPhone, à la maison puis en 4G : appui long sur chaque plan, badge, retour à l'auto par le badge, par le « A » et par la fermeture de l'app (FaceTime ensuite, en autofocus) ; zoom de l'affichage à 3× ; vie privée ; réglette affichée et masquée.
+- **Phase 2, banc fait le 08/12 à la maison** (registre de la phase 2) : appui long sur deux plans (verrous 0,39 et 0,05, recherches de 1,83 à 1,86 s), carré, badge, retour par le badge et par le « A », réglette, zoom de l'affichage (point juste à environ 3×), vie privée, gestes d'avant inchangés (appui long dans une bande noire, doigt tenu puis pincement), paysage pendant un enregistrement : tous tenus. Fermeture de l'app puis FaceTime : autofocus revenu dans trois passages, resté figé dans deux (§ 2, § 7). Passage en 4G reporté par Djoko.
