@@ -15,6 +15,27 @@ RESOURCES="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 
 mkdir -p "$HELPERS" "$RESOURCES"
 
+# Compilation de publication : swift build ajoute aux utilitaires des chemins d'exécution (LC_RPATH) vers la chaîne
+# d'outils du Mac de construction, celle de Xcode et le cryptex de la chaîne Metal (« …MetalToolchain-v27.2.47.0… »,
+# que le contrôle de fuite de la publication lit comme une adresse IPv4). Les utilitaires n'en chargent rien : ils
+# n'ont aucune dépendance @rpath. Ces chemins sont retirés ; un utilitaire qui dépendrait de @rpath est refusé, car
+# il chargerait alors une bibliothèque du Mac de construction.
+retirer_rpaths_outils() {
+    local dependances
+    dependances="$(/usr/bin/otool -L "$1")"
+    if /usr/bin/grep -q '@rpath/' <<< "$dependances"; then
+        echo "error: $(basename "$1") dépend de @rpath : ses chemins vers la chaîne d'outils ne peuvent pas être retirés" >&2
+        exit 1
+    fi
+    /usr/bin/otool -l "$1" | /usr/bin/awk '/cmd LC_RPATH/ { r = 1; next } r && $1 == "path" { print $2; r = 0 }' |
+    while IFS= read -r chemin; do
+        case $chemin in
+            /Applications/*|/Library/Developer/*|/var/run/com.apple.security.cryptexd/*|*/Toolchains/*)
+                /usr/bin/xcrun install_name_tool -delete_rpath "$chemin" "$1" ;;
+        esac
+    done
+}
+
 # swift build hors de l'environnement de Xcode, dont les variables (SDKROOT, ARCHS…) le dérouteraient.
 echo "Compilation de ptzd…"
 env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" TMPDIR="${TMPDIR:-/tmp}" DEVELOPER_DIR="$DEVELOPER_DIR" \
@@ -27,6 +48,7 @@ install -m 755 "$BIN/ptzd" "$HELPERS/ptzd"
 # personnel. La publication le signe ensuite avec son certificat ; d'ici là, signature locale.
 if [ "${DEPLOYMENT_POSTPROCESSING:-NO}" = "YES" ]; then
     /usr/bin/xcrun strip -S "$HELPERS/ptzd"
+    retirer_rpaths_outils "$HELPERS/ptzd"
     /usr/bin/codesign --force --sign - "$HELPERS/ptzd"
 fi
 
@@ -39,6 +61,7 @@ TALKD_BIN="$(env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" DEVELOPER_
 install -m 755 "$TALKD_BIN/talkd" "$HELPERS/talkd"
 if [ "${DEPLOYMENT_POSTPROCESSING:-NO}" = "YES" ]; then
     /usr/bin/xcrun strip -S "$HELPERS/talkd"
+    retirer_rpaths_outils "$HELPERS/talkd"
     /usr/bin/codesign --force --sign - "$HELPERS/talkd"
 fi
 
@@ -51,6 +74,7 @@ GARDIEN_BIN="$(env -i HOME="$HOME" PATH="/usr/bin:/bin:/usr/sbin:/sbin" DEVELOPE
 install -m 755 "$GARDIEN_BIN/gardien" "$HELPERS/gardien"
 if [ "${DEPLOYMENT_POSTPROCESSING:-NO}" = "YES" ]; then
     /usr/bin/xcrun strip -S "$HELPERS/gardien"
+    retirer_rpaths_outils "$HELPERS/gardien"
     /usr/bin/codesign --force --sign - "$HELPERS/gardien"
 fi
 
