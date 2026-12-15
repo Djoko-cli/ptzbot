@@ -5,6 +5,8 @@ import SwiftUI
 struct ControlScreen: View {
     @Bindable var model: AppModel
     @State private var showSettings = false
+    /// Nombre de touchers de Recentrer : déclenche le petit choc haptique.
+    @State private var recenterTaps = 0
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var privacyOn: Bool {
@@ -131,11 +133,15 @@ struct ControlScreen: View {
                 }
                 Spacer()
                 HStack(alignment: .bottom) {
-                    JoystickView(
-                        isEnabled: model.controlsEnabled,
-                        onChange: { model.ptz.setJoystick($0) },
-                        onRelease: { model.ptz.setJoystick(.zero) }
-                    )
+                    // Recentrer au-dessus du joystick, à côté du geste qu'il complète (choix de Djoko du 15/12).
+                    VStack(spacing: 12) {
+                        recenterButton
+                        JoystickView(
+                            isEnabled: model.controlsEnabled,
+                            onChange: { model.ptz.setJoystick($0) },
+                            onRelease: { model.ptz.setJoystick(.zero) }
+                        )
+                    }
                     .hiddenInCleanFeed(clean)
                     Spacer()
                     // Entre le joystick et le zoom. Masqué en mode épuré comme les autres commandes.
@@ -229,6 +235,25 @@ struct ControlScreen: View {
             return "Son coupé"
         }
         return model.soundWanted ? "Couper le son" : "Activer le son"
+    }
+
+    /// Recentrer (spec caméra coincée § 5) : ptzd réveille la caméra si elle dort, puis la remet droite. Même forme que les
+    /// boutons ronds du haut ; grisé comme le joystick (sans connexion, sans caméra, en vie privée).
+    private var recenterButton: some View {
+        Button {
+            recenterTaps += 1
+            model.ptz.recenter()
+        } label: {
+            Image(systemName: "scope")
+                .font(.title3)
+                .frame(width: 44, height: 44)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .foregroundStyle(.white)
+        .disabled(!model.controlsEnabled)
+        .opacity(model.controlsEnabled ? 1 : 0.4)
+        .sensoryFeedback(.impact(weight: .light), trigger: recenterTaps)
+        .accessibilityLabel("Recentrer la caméra")
     }
 
     private var aiButton: some View {

@@ -781,6 +781,13 @@ struct PTZClientTests {
         #expect(commands(tailscale).suffix(3) == [.focusAt(x: 0.25, y: 0.75), .focusManual(value: 0.4), .focusAuto])
     }
 
+    @Test("Recentrer part sur la connexion active")
+    func recenterOrder() throws {
+        try connect()
+        client.recenter()
+        #expect(commands(tailscale).last == .recenter)
+    }
+
     @Test("Une erreur de ptzd est remise avec son texte, dans l'ordre d'arrivée, et retenue")
     func errorWithText() throws {
         var received: [String] = []

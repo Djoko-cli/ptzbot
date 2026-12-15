@@ -319,6 +319,11 @@ final class PTZClient {
         send(.autoExposure(on: on))
     }
 
+    /// Recentrer (spec caméra coincée § 5) : ptzd réveille la caméra si elle dort, puis la remet à 0°/0°.
+    func recenter() {
+        send(.recenter)
+    }
+
     /// Mise au point au toucher : point dans l'image entière, 0…1, origine en haut à gauche (spec mise au point § 6).
     func focusAt(x: Double, y: Double) {
         send(.focusAt(x: x, y: y))
