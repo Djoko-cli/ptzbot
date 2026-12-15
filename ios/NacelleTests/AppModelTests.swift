@@ -159,10 +159,12 @@ struct AppModelTests {
         autoExposure: AutoExposure? = nil,
         camera: CameraPresence = .connected,
         focus: FocusState? = nil,
+        pan: Double? = 0,
+        tilt: Double? = 0,
         on transport: FakeTransport
     ) throws {
         let snapshot = StateSnapshot(
-            camera: camera, control: control, privacy: privacy, pan: 0, tilt: 0, zoom: 0, moving: false,
+            camera: camera, control: control, privacy: privacy, pan: pan, tilt: tilt, zoom: 0, moving: false,
             aiTracking: aiTracking, autoExposure: autoExposure, focus: focus
         )
         transport.emit(.message(try NacelleCodec.encode(ServerMessage.state(snapshot))))
@@ -203,6 +205,26 @@ struct AppModelTests {
         #expect(sent.filter { if case .aiTracking = $0 { true } else { false } } == [.aiTracking(on: true), .aiTracking(on: false)])
         try send(privacy: true, aiTracking: .off, on: transport)
         #expect(!model.aiToggleEnabled)
+        model.deactivate()
+    }
+
+    @Test("Recentrer : caché quand la caméra est droite à 1° près, suivi coupé ; visible sinon, angle inconnu compris")
+    func recenterShown() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        #expect(model.recenterShown)
+        let transport = try connect(privacy: false)
+        try send(privacy: false, aiTracking: .off, pan: 0.4, tilt: -0.6, on: transport)
+        #expect(!model.recenterShown)
+        try send(privacy: false, aiTracking: .off, pan: 1.5, tilt: 0, on: transport)
+        #expect(model.recenterShown)
+        try send(privacy: false, aiTracking: .off, pan: 0, tilt: -2, on: transport)
+        #expect(model.recenterShown)
+        try send(privacy: false, aiTracking: .on, pan: 0, tilt: 0, on: transport)
+        #expect(model.recenterShown)
+        try send(privacy: false, aiTracking: .off, pan: nil, tilt: nil, on: transport)
+        #expect(model.recenterShown)
         model.deactivate()
     }
 

@@ -77,6 +77,9 @@ public final class StuckCameraGuard {
     public var onTrackingStuck: ((String) -> Void)?
     /// La nacelle a bougé (recentrage) : position et zoom à relire.
     public var onMoved: (() -> Void)?
+    /// Relecture sans histoire, caméra éveillée : la position publiée se relit, pour qu'un mouvement fait hors de ptzd
+    /// (main, suivi IA, autre app) se voie dans les 10 s (bouton Recentrer de l'iPhone, demande de Djoko du 15/12).
+    public var onAwakeRead: (() -> Void)?
     /// `wakeFailed` a changé.
     public var onChange: (() -> Void)?
     /// Un échec du bouton, à transmettre au client qui l'a pressé.
@@ -286,6 +289,7 @@ public final class StuckCameraGuard {
                 log("Gardien caméra : caméra éveillée, hors de la pose de veille.")
             }
             succeeded(quietly: true)
+            onAwakeRead?()
         case let .failed(result, _) where result == AIOrderQueue.discarded:
             break
         case let .failed(result, pitch):

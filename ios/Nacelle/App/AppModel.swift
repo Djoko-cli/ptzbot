@@ -319,6 +319,16 @@ final class AppModel {
         video.setPlaysAudio(soundPlaying)
     }
 
+    /// Écart à 0°/0° sous lequel la caméra est tenue pour droite (le recentrage relu donne 0,0 à 0,1°, mesuré le 07/12).
+    static let recenteredTolerance = 1.0
+
+    /// Bouton Recentrer montré tant que la caméra n'est pas droite (demande de Djoko du 15/12). Montré aussi quand l'angle
+    /// est inconnu, et quand le suivi IA n'est pas lu coupé : la caméra bouge alors d'elle-même.
+    var recenterShown: Bool {
+        guard let state = ptz.state, state.aiTracking == .off, let pan = state.pan, let tilt = state.tilt else { return true }
+        return abs(pan) > Self.recenteredTolerance || abs(tilt) > Self.recenteredTolerance
+    }
+
     /// Le dernier ordre de suivi IA est « allumé ».
     var aiTrackingOn: Bool {
         ptz.state?.aiTracking == .on

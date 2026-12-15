@@ -23,6 +23,7 @@ final class GuardHooks {
     var trackingWanted = false
     private(set) var trackingStuck: [String] = []
     private(set) var moved = 0
+    private(set) var awakeReads = 0
     private(set) var changes = 0
     private(set) var errors: [String] = []
 
@@ -35,6 +36,7 @@ final class GuardHooks {
         stuck.trackingWanted = { [unowned self] in trackingWanted }
         stuck.onTrackingStuck = { [unowned self] in trackingStuck.append($0) }
         stuck.onMoved = { [unowned self] in moved += 1 }
+        stuck.onAwakeRead = { [unowned self] in awakeReads += 1 }
         stuck.onChange = { [unowned self] in changes += 1 }
         stuck.onClientError = { [unowned self] client, code, message in errors.append("\(client) \(code) \(message)") }
     }
@@ -192,6 +194,25 @@ struct StuckCameraGuardTests {
         scheduler.advance(by: 30)
         #expect(runner.recenters == 0)
         #expect(runner.privacyOrders.isEmpty)
+    }
+
+    @Test("Éveillée hors de la pose de veille : chaque relecture fait relire la position publiée (bouton Recentrer de l'iPhone)")
+    func awakeReadRefreshesPosition() {
+        camera.position = PanTiltPosition(pan: 12, tilt: -3)
+        runner.autoReads = true
+        _ = makeGuard(inUse: true)
+        scheduler.advance(by: StuckCameraGuard.checkInterval * 3)
+        #expect(hooks.awakeReads == 3)
+        #expect(hooks.moved == 0)
+    }
+
+    @Test("Endormie, personne ne s'en sert : aucune relecture de position")
+    func asleepReadDoesNotRefreshPosition() {
+        asleep()
+        runner.autoReads = true
+        _ = makeGuard(inUse: false)
+        scheduler.advance(by: StuckCameraGuard.checkInterval * 3)
+        #expect(hooks.awakeReads == 0)
     }
 
     @Test("Éveillée dans la pose de veille, suivi voulu : la réapplication du suivi, jamais de recentrage")

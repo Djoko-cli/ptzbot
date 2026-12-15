@@ -131,6 +131,8 @@ public final class PTZController {
             self?.motion.refreshPosition()
             self?.zoom.refresh()
         }
+        // Une lecture UVC, publiée seulement si la position a changé.
+        stuck.onAwakeRead = { [weak self] in self?.motion.refreshPosition() }
         stuck.onChange = { [weak self] in self?.publish() }
         stuck.onClientError = { [weak self] in self?.onClientError?($0, $1, $2) }
         // Aucun ordre de mise au point pendant la vie privée (voulue, en cours, caméra peut-être en mode natif, vérification

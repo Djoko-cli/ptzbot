@@ -133,9 +133,13 @@ struct ControlScreen: View {
                 }
                 Spacer()
                 HStack(alignment: .bottom) {
-                    // Recentrer au-dessus du joystick, à côté du geste qu'il complète (choix de Djoko du 15/12).
+                    // Recentrer au-dessus du joystick, à côté du geste qu'il complète (choix de Djoko du 15/12) ; caché tant
+                    // que la caméra est droite. Le joystick reste en bas, à sa place.
                     VStack(spacing: 12) {
-                        recenterButton
+                        if model.recenterShown {
+                            recenterButton
+                                .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                        }
                         JoystickView(
                             isEnabled: model.controlsEnabled,
                             onChange: { model.ptz.setJoystick($0) },
@@ -177,6 +181,7 @@ struct ControlScreen: View {
             }
             .padding(20)
             .animation(.easeInOut(duration: 0.2), value: model.focusLockShown)
+            .animation(.easeInOut(duration: 0.25), value: model.recenterShown)
         }
         .statusBarHidden(clean)
         .persistentSystemOverlays(clean ? .hidden : .automatic)
@@ -337,9 +342,20 @@ struct ControlScreen: View {
                 if model.recording == .saving {
                     ProgressView()
                         .tint(.white)
-                } else {
-                    Image(systemName: isRecording ? "stop.fill" : "record.circle")
+                } else if isRecording {
+                    Image(systemName: "stop.fill")
                         .font(.title3)
+                } else {
+                    // Au repos : un point rouge dans un anneau blanc, comme le déclencheur vidéo de l'Appareil photo, pour
+                    // que le bouton se distingue de ses voisins (demande de Djoko du 15/12).
+                    ZStack {
+                        Circle()
+                            .strokeBorder(.white, lineWidth: 2)
+                            .frame(width: 22, height: 22)
+                        Circle()
+                            .fill(.red)
+                            .frame(width: 14, height: 14)
+                    }
                 }
             }
             .frame(width: 44, height: 44)
