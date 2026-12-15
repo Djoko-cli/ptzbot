@@ -208,7 +208,7 @@ struct AppModelTests {
         model.deactivate()
     }
 
-    @Test("Recentrer : caché quand la caméra est droite à 1° près, suivi coupé ; visible sinon, angle inconnu compris")
+    @Test("Recentrer : caché quand la caméra est droite à 3° près, suivi coupé ; visible sinon, angle inconnu compris")
     func recenterShown() throws {
         SettingsStore(defaults: defaults).save(complete)
         let model = makeModel()
@@ -217,14 +217,60 @@ struct AppModelTests {
         let transport = try connect(privacy: false)
         try send(privacy: false, aiTracking: .off, pan: 0.4, tilt: -0.6, on: transport)
         #expect(!model.recenterShown)
-        try send(privacy: false, aiTracking: .off, pan: 1.5, tilt: 0, on: transport)
+        // 2,0° : relu après un recentrage réussi (journal de ptzd du 15/12), donc tenu pour droit.
+        try send(privacy: false, aiTracking: .off, pan: 0, tilt: 2.0, on: transport)
+        #expect(!model.recenterShown)
+        try send(privacy: false, aiTracking: .off, pan: 3.5, tilt: 0, on: transport)
         #expect(model.recenterShown)
-        try send(privacy: false, aiTracking: .off, pan: 0, tilt: -2, on: transport)
+        try send(privacy: false, aiTracking: .off, pan: 0, tilt: -4, on: transport)
         #expect(model.recenterShown)
         try send(privacy: false, aiTracking: .on, pan: 0, tilt: 0, on: transport)
         #expect(model.recenterShown)
         try send(privacy: false, aiTracking: .off, pan: nil, tilt: nil, on: transport)
         #expect(model.recenterShown)
+        model.deactivate()
+    }
+
+    @Test("Recentrer touché : caché aussitôt, l'angle d'avant ignoré pendant le recentrage ; ensuite l'angle publié décide")
+    func recenterTapHidesAtOnce() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        let transport = try connect(privacy: false)
+        try send(privacy: false, aiTracking: .off, pan: 20, tilt: -35, on: transport)
+        #expect(model.recenterShown)
+        model.recenter()
+        #expect(!model.recenterShown)
+        let sent = transport.sent.compactMap { try? NacelleCodec.decodeClient($0) }
+        #expect(sent.last == .recenter)
+        // Une publication de l'ancien angle pendant le recentrage ne le fait pas revenir.
+        try send(privacy: false, aiTracking: .off, pan: 20, tilt: -35, on: transport)
+        #expect(!model.recenterShown)
+        try send(privacy: false, aiTracking: .off, pan: 0, tilt: 0.1, on: transport)
+        scheduler.advance(by: AppModel.recenterGrace)
+        #expect(!model.recenterShown)
+        // Recentrage raté : après le délai, l'angle publié le fait revenir.
+        model.recenter()
+        try send(privacy: false, aiTracking: .off, pan: 20, tilt: -35, on: transport)
+        scheduler.advance(by: AppModel.recenterGrace)
+        #expect(model.recenterShown)
+        model.deactivate()
+    }
+
+    @Test("Joystick bougé, même d'un rien : Recentrer revient aussitôt, sans attendre l'angle de ptzd ; le relâcher ne le cache pas")
+    func joystickShowsRecenterAtOnce() throws {
+        SettingsStore(defaults: defaults).save(complete)
+        let model = makeModel()
+        model.activate()
+        let transport = try connect(privacy: false)
+        try send(privacy: false, aiTracking: .off, pan: 0, tilt: 0, on: transport)
+        #expect(!model.recenterShown)
+        model.joystickChanged(JoystickVector(pan: 0.01, tilt: 0))
+        #expect(model.recenterShown)
+        model.joystickChanged(.zero)
+        #expect(model.recenterShown)
+        model.recenter()
+        #expect(!model.recenterShown)
         model.deactivate()
     }
 

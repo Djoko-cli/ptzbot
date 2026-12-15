@@ -142,8 +142,8 @@ struct ControlScreen: View {
                         }
                         JoystickView(
                             isEnabled: model.controlsEnabled,
-                            onChange: { model.ptz.setJoystick($0) },
-                            onRelease: { model.ptz.setJoystick(.zero) }
+                            onChange: { model.joystickChanged($0) },
+                            onRelease: { model.joystickChanged(.zero) }
                         )
                     }
                     .hiddenInCleanFeed(clean)
@@ -247,7 +247,7 @@ struct ControlScreen: View {
     private var recenterButton: some View {
         Button {
             recenterTaps += 1
-            model.ptz.recenter()
+            model.recenter()
         } label: {
             Image(systemName: "scope")
                 .font(.title3)

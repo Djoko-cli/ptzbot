@@ -319,14 +319,47 @@ final class AppModel {
         video.setPlaysAudio(soundPlaying)
     }
 
-    /// Écart à 0°/0° sous lequel la caméra est tenue pour droite (le recentrage relu donne 0,0 à 0,1°, mesuré le 07/12).
-    static let recenteredTolerance = 1.0
+    /// Écart à 0°/0° sous lequel la caméra est tenue pour droite : un recentrage réussi a été relu à 2,0° (journal de ptzd
+    /// du 15/12).
+    static let recenteredTolerance = 3.0
+    /// Après un toucher sur Recentrer, l'angle publié n'est pas écouté : ptzd recentre, attend 3 s, relit, puis publie
+    /// (5 à 6 s ressenties le 15/12).
+    static let recenterGrace: TimeInterval = 6
 
-    /// Bouton Recentrer montré tant que la caméra n'est pas droite (demande de Djoko du 15/12). Montré aussi quand l'angle
-    /// est inconnu, et quand le suivi IA n'est pas lu coupé : la caméra bouge alors d'elle-même.
+    /// Le joystick a bougé depuis le dernier toucher sur Recentrer : le bouton revient aussitôt, sans attendre ptzd.
+    private(set) var movedSinceRecenter = false
+    /// Un recentrage vient d'être demandé : le bouton reste caché le temps que ptzd publie l'angle d'après.
+    private(set) var recenterPending = false
+    @ObservationIgnored private var recenterTimer: (any Cancellable)?
+
+    /// Bouton Recentrer (demande de Djoko du 15/12) : caché aussitôt au toucher, revenu aussitôt au moindre mouvement du
+    /// joystick ; sinon, montré tant que la caméra n'est pas droite d'après ptzd (mouvement à la main, autre appareil),
+    /// quand l'angle est inconnu, et quand le suivi IA n'est pas lu coupé (la caméra bouge alors d'elle-même).
     var recenterShown: Bool {
-        guard let state = ptz.state, state.aiTracking == .off, let pan = state.pan, let tilt = state.tilt else { return true }
+        if movedSinceRecenter { return true }
+        guard let state = ptz.state, state.aiTracking == .off else { return true }
+        if recenterPending { return false }
+        guard let pan = state.pan, let tilt = state.tilt else { return true }
         return abs(pan) > Self.recenteredTolerance || abs(tilt) > Self.recenteredTolerance
+    }
+
+    /// Le joystick, vers ptzd ; tout mouvement fait revenir Recentrer.
+    func joystickChanged(_ vector: JoystickVector) {
+        if vector != .zero, !movedSinceRecenter {
+            movedSinceRecenter = true
+        }
+        ptz.setJoystick(vector)
+    }
+
+    /// Recentrer : le bouton se cache aussitôt, puis l'angle publié reprend la main après `recenterGrace`.
+    func recenter() {
+        movedSinceRecenter = false
+        recenterPending = true
+        recenterTimer?.cancel()
+        recenterTimer = scheduler.schedule(after: Self.recenterGrace) { [weak self] in
+            self?.recenterPending = false
+        }
+        ptz.recenter()
     }
 
     /// Le dernier ordre de suivi IA est « allumé ».
