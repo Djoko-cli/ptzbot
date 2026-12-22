@@ -114,7 +114,7 @@ Constats mineurs de la relecture finale n° 2 de `feat/b3` et des relectures pr�
 - **Deux boucles de lecture du panneau** (`mac/app/PTZBotKit/Sources/PTZBotKit/Go2RTCMonitor.swift`, `scheduleNextPoll` et `beginWatching`). Si le panneau se ferme puis se rouvre pendant une lecture en cours, la tâche en vol relance `scheduleNextPoll()` en même temps que `beginWatching()` : l'API et `ps` sont lus deux fois toutes les 2 s jusqu'à la fermeture suivante. Correctif : un numéro de séance, comme `generation` dans le superviseur.
 - **Mot de passe RTSP retiré à chaque lancement tant que le yaml n'existe pas** (`mac/app/PTZBotKit/Sources/PTZBotKit/Go2RTCImport.swift`). Un nouvel utilisateur lit son mot de passe dans Réglages › Caméra, le recopie dans Homebridge et quitte sans allumer go2rtc : au lancement suivant, il a changé. Correctif : écrire le yaml, ou retenir le mot de passe, dès le premier tirage ; sinon, le dire dans l'onglet.
 - **Orphelins invisibles au détecteur de coreaudiod** (`mac/app/PTZBotKit/Sources/PTZBotKit/Go2RTCHealth.swift`). Le détecteur ne compte que les descendants du gardien. Correctif : compter aussi les ffmpeg avfoundation de PPID 1 dont la sortie est `rtsp://127.0.0.1:<port RTSP>/` (signature de go2rtc), comme l'ancien watchdog.
-- **`go2rtc.log` grandit sans limite** (niveau info, plus les lignes du gardien), comme `ptzd.log`. À surveiller au banc ; une rotation simple au lancement (au-delà de 10 Mo, renommer en `.1`) suffirait.
+- **`go2rtc.log` grandit sans limite** (niveau info, plus les lignes du gardien), comme `ptzd.log`. À surveiller au banc ; une rotation simple au lancement (au-delà de 10 Mo, renommer en `.1`) suffirait. **Statut :** fait (22/12/2026) pour `go2rtc.log`, pour la prochaine version (spec B3 § 16) ; `ptzd.log` grandit toujours sans limite.
 
 ## ffmpeg accrochés à une caméra débranchée, go2rtc vivant (13/10/2026)
 
@@ -242,3 +242,13 @@ Libellés choisis par Djoko le 05/11/2026 :
 - appliquer les mêmes noms aux messages qui citent le service (« ptzd ne répond pas », « go2rtc s'arrête sans cesse : ouvrez le journal », etc.), en gardant le nom technique là où il aide au diagnostic : journal, info-bulle de la ligne ;
 - traductions anglaises du même sens ;
 - vérifier la largeur du panneau avec les nouveaux libellés, en français et en anglais.
+
+## go2rtc relance ffmpeg sans fin quand la caméra est débranchée (constat du 22/12/2026)
+
+**Statut :** correctif prêt le 22/12/2026 (spec B3 § 16), pour la prochaine version ; reste le banc (débrancher la caméra go2rtc en marche, puis la rebrancher).
+
+Caméra absente du bus USB depuis le 19/12, go2rtc en marche : le NAS redemandait le flux toutes les 10 s environ, et chaque demande lançait un ffmpeg voué à l'échec ; `go2rtc.log` a atteint 48 Mo.
+
+Suites, hors de PTZBot ou à étudier :
+- espacer les nouvelles demandes côté NAS ;
+- relever l'état du bus USB au moment où la caméra disparaît (piste : le hub de l'écran, voir la caméra coincée).

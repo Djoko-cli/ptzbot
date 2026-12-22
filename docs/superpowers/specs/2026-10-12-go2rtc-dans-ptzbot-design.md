@@ -487,3 +487,20 @@ Djoko le 31/10/2026, à partir d'un diagnostic fait en lecture seule.
   notifications » ; les lignes `PTZBot : …` dans `go2rtc.log` autour d'une veille, d'un réveil sombre et d'un vrai réveil ;
   la reconnexion de Scrypted ; un capot fermé puis rouvert (réveil complet d'une seconde, puis réveil sombre) ; le gardien
   qui sort en moins de 20 s dans les conditions réelles.
+
+## 16. La caméra débranchée pendant que go2rtc tourne (22/12/2026)
+
+- **Constat** : caméra absente du bus USB depuis le 19/12, go2rtc en marche. Le NAS redemande le flux toutes les 10 s
+  environ ; chaque demande lance un ffmpeg qui échoue (« Video device not found »). `go2rtc.log` a atteint 48 Mo. PTZBot
+  n'écoutait que l'arrivée d'un appareil (`CaptureDeviceWatcher`), jamais son départ.
+- **Présence** : le superviseur retient la caméra écrite dans le yaml (`Go2RTCLaunch.camera`) et la cherche par son nom
+  exact, pour qu'une caméra virtuelle d'OBSBOT ne la remplace pas. Lecture 5 s après un débranchement annoncé par macOS
+  (`absenceConfirmDelay` : une coupure brève n'arrête rien), et toutes les 60 s (`presenceInterval`) si l'annonce a manqué ;
+  dans ce cas, une absence lue doit être confirmée 5 s après.
+- **Absente** : go2rtc s'arrête en douceur et finit en échec « Caméra OBSBOT absente », interrupteur allumé. Le retour d'un
+  appareil le relance, comme depuis la 1.3.0 ; revenue pendant l'arrêt, il repart à la sortie du gardien. Les clients
+  reçoivent un refus de connexion. Interrupteur éteint, veille ou « Quitter » pendant cet arrêt l'emportent.
+- **Seule la caméra compte** : un micro qui ne se lit plus peut venir de coreaudiod figé, qui a sa propre alerte.
+- **Fichier personnalisé** : aucune surveillance, PTZBot ne sait pas quelle caméra il emploie.
+- **Journal** : au-delà de 10 Mo, `go2rtc.log` est renommé en `go2rtc.log.1` (l'ancien `.1` est remplacé) juste avant un
+  lancement, quand ni go2rtc ni le gardien n'y écrivent. Un go2rtc qui tourne des semaines peut dépasser ce seuil.
