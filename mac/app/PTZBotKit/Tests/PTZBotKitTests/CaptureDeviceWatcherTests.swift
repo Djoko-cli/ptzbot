@@ -55,6 +55,53 @@ struct CaptureDeviceWatcherTests {
 
     /// L'en-tête d'AVFoundation ne dit pas sur quel fil la notification part : l'action, isolée au MainActor, doit tourner
     /// sur le fil principal même quand elle est publiée ailleurs (sinon `MainActor.assumeIsolated` arrête l'app).
+    @Test("« Débranché » a sa propre action, sans déclencher celle du branchement ; plus rien une fois arrêté")
+    func disconnection() async {
+        let center = NotificationCenter()
+        var connected = 0
+        var disconnected = 0
+        let watcher = CaptureDeviceWatcher(center: center, onDisconnected: { disconnected += 1 }) { connected += 1 }
+        watcher.start()
+        center.post(name: AVCaptureDevice.wasDisconnectedNotification, object: nil)
+        await drainMainQueue()
+        #expect(disconnected == 1)
+        #expect(connected == 0)
+        watcher.stop()
+        center.post(name: AVCaptureDevice.wasDisconnectedNotification, object: nil)
+        await drainMainQueue()
+        #expect(disconnected == 1)
+    }
+
+    @Test("Câblage de l'app : caméra débranchée, go2rtc s'arrête et le journal le dit ; elle revient, il repart et le journal le dit")
+    func systemWiring() async throws {
+        let directory = try Go2RTCFixtures.directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let paths = AppPaths(bundle: directory.appending(path: "PTZBot.app"), home: directory)
+        try FileManager.default.createDirectory(at: paths.go2rtcLog.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let center = NotificationCenter()
+        var launch = FakePreparer.readyLaunch
+        launch.camera = Go2RTCFixtures.camera
+        preparer.result = .ready(launch)
+        let supervisor = makeSupervisor()
+        let watcher = CaptureDeviceWatcher.system(supervisor: supervisor, paths: paths, center: center)
+        watcher.start()
+        supervisor.start()
+        await supervisor.waitForPreparation()
+        preparer.presentCameras = []
+        center.post(name: AVCaptureDevice.wasDisconnectedNotification, object: nil)
+        await drainMainQueue()
+        scheduler.advance(by: Go2RTCSupervisor.absenceConfirmDelay)
+        await supervisor.waitForPresence()
+        #expect(supervisor.state == .failed(.blocked(.cameraMissing)))
+        center.post(name: AVCaptureDevice.wasConnectedNotification, object: nil)
+        await drainMainQueue()
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == .running)
+        let lines = try String(contentsOf: paths.go2rtcLog, encoding: .utf8).split(separator: "\n").map { $0.dropFirst(9) }
+        #expect(lines == ["PTZBot : caméra OBSBOT débranchée : go2rtc arrêté jusqu'à son retour",
+                          "PTZBot : appareil de capture branché : go2rtc relancé"])
+    }
+
     @Test("Notification publiée hors du fil principal : l'action tourne quand même sur le fil principal")
     func notificationFromBackgroundThread() async {
         let center = NotificationCenter()

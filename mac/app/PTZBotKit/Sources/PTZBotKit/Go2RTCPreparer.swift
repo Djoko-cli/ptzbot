@@ -25,13 +25,16 @@ public struct Go2RTCLaunch: Equatable, Sendable {
     /// Les empreintes des sources `exec:` du yaml généré (`--capture`) ; vides pour un fichier personnalisé : pas de
     /// ménage des orphelins.
     public var captures: [String]
+    /// La caméra écrite dans le yaml généré, dont le superviseur surveille la présence ; nil pour un fichier personnalisé.
+    public var camera: String?
 
-    public init(config: URL, ffmpegDirectory: URL?, custom: Bool, rtspPort: Int? = nil, captures: [String] = []) {
+    public init(config: URL, ffmpegDirectory: URL?, custom: Bool, rtspPort: Int? = nil, captures: [String] = [], camera: String? = nil) {
         self.config = config
         self.ffmpegDirectory = ffmpegDirectory
         self.custom = custom
         self.rtspPort = rtspPort
         self.captures = captures
+        self.camera = camera
     }
 }
 
@@ -47,6 +50,8 @@ public protocol Go2RTCPreparing: Sendable {
     /// Écrit le yaml sans rien lancer (« Appliquer » go2rtc éteint) : les appareils réglés n'ont pas besoin d'être
     /// branchés. nil : c'est fait (ou fichier personnalisé : rien à écrire).
     func writeConfig(_ settings: Go2RTCSettings) async -> Go2RTCBlock?
+    /// La caméra de ce nom exact est-elle branchée ?
+    func cameraPresent(named name: String) async -> Bool
 }
 
 public final class Go2RTCPreparer: Go2RTCPreparing {
@@ -93,7 +98,7 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
             return .blocked(.portBusy(port))
         }
         return .ready(Go2RTCLaunch(config: configURL, ffmpegDirectory: generated.ffmpeg.deletingLastPathComponent(), custom: false,
-                                   rtspPort: settings.rtspPort, captures: generated.captures))
+                                   rtspPort: settings.rtspPort, captures: generated.captures, camera: generated.camera))
     }
 
     public func writeConfig(_ settings: Go2RTCSettings) async -> Go2RTCBlock? {
@@ -104,9 +109,15 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
         return nil
     }
 
+    /// Le nom exact, et non le choix par défaut : sans la vraie caméra, celui-ci rendrait la caméra virtuelle d'OBSBOT.
+    public func cameraPresent(named name: String) async -> Bool {
+        catalog.cameras().contains { $0.name == name }
+    }
+
     private struct Generated {
         var ffmpeg: URL
         var captures: [String]
+        var camera: String
     }
 
     /// ffmpeg, les noms des appareils, puis le yaml, écrit s'il a changé. Rend le chemin de ffmpeg et les empreintes des
@@ -136,6 +147,6 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
         } catch {
             return .failure(.writeFailed(error.localizedDescription))
         }
-        return .success(Generated(ffmpeg: ffmpeg, captures: captures))
+        return .success(Generated(ffmpeg: ffmpeg, captures: captures, camera: camera))
     }
 }

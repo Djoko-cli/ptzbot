@@ -180,6 +180,17 @@ extension Go2RTCSleepPause {
 /// Les lignes de PTZBot dans `go2rtc.log` : « HH:mm:ss PTZBot : … », à côté de celles du gardien (« gardien : … ») et de
 /// go2rtc.
 enum Go2RTCJournal {
+    /// Taille au-delà de laquelle le journal est mis de côté au lancement suivant.
+    static let maxSize: UInt64 = 10 * 1024 * 1024
+
+    /// Au-delà de `maxSize`, renomme le journal en `.1`, à la place du précédent. Appelée avant un lancement seulement :
+    /// ni go2rtc ni le gardien n'y écrivent alors. Les erreurs sont ignorées : le journal ne bloque jamais go2rtc.
+    @MainActor
+    static func rotate(_ url: URL) {
+        guard Go2RTCSupervisor.size(of: url) > maxSize else { return }
+        _ = Darwin.rename(url.path, url.path + ".1")
+    }
+
     /// La ligne datée de l'heure locale, sans saut de ligne.
     static func line(_ text: String, at date: Date) -> String {
         let formatter = DateFormatter()

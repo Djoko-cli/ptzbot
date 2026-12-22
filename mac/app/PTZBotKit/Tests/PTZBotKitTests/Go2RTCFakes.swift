@@ -22,6 +22,8 @@ final class FakePreparer: Go2RTCPreparing, @unchecked Sendable {
     private var _written: [Go2RTCSettings] = []
     private var _onMainThread: [Bool] = []
     private var _holds = false
+    private var _presentCameras: Set<String> = [Go2RTCFixtures.camera]
+    private var _presenceReads: [String] = []
     private var held: CheckedContinuation<Void, Never>?
 
     var result: Go2RTCPreparation {
@@ -43,6 +45,22 @@ final class FakePreparer: Go2RTCPreparing, @unchecked Sendable {
     var holds: Bool {
         get { lock.withLock { _holds } }
         set { lock.withLock { _holds = newValue } }
+    }
+
+    /// Les caméras branchées, pour `cameraPresent`.
+    var presentCameras: Set<String> {
+        get { lock.withLock { _presentCameras } }
+        set { lock.withLock { _presentCameras = newValue } }
+    }
+
+    /// Les noms cherchés par `cameraPresent`, dans l'ordre.
+    var presenceReads: [String] { lock.withLock { _presenceReads } }
+
+    func cameraPresent(named name: String) async -> Bool {
+        lock.withLock {
+            _presenceReads.append(name)
+            return _presentCameras.contains(name)
+        }
     }
 
     /// Les réglages de chaque préparation, dans l'ordre.

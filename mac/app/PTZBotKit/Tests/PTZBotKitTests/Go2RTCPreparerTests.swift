@@ -10,6 +10,21 @@ struct Go2RTCPreparerTests {
         Go2RTCPreparer(configURL: directory.appending(path: "go2rtc.yaml"), locator: locator, catalog: catalog, ports: ports)
     }
 
+    @Test("Caméra du yaml donnée au lancement ; sa présence se lit par son nom exact, une caméra virtuelle ne la remplace pas")
+    func cameraPresence() async throws {
+        let directory = try Go2RTCFixtures.directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let present = preparer(directory)
+        guard case let .ready(launch) = await present.prepare(Go2RTCFixtures.settings()) else {
+            Issue.record("préparation bloquée")
+            return
+        }
+        #expect(launch.camera == Go2RTCFixtures.camera)
+        #expect(await present.cameraPresent(named: Go2RTCFixtures.camera))
+        let virtualOnly = FakeCatalog(cameraList: [CaptureDeviceInfo(name: "OBSBOT Virtual Camera", isVirtual: true)])
+        #expect(await !preparer(directory, catalog: virtualOnly).cameraPresent(named: Go2RTCFixtures.camera))
+    }
+
     @Test("Prêt : yaml écrit en mode 600 (vraie caméra, pas la virtuelle), ports vérifiés, dossier de ffmpeg pour le PATH")
     func ready() async throws {
         let directory = try Go2RTCFixtures.directory()

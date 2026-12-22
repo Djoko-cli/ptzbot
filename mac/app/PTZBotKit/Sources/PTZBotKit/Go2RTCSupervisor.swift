@@ -86,6 +86,10 @@ public final class Go2RTCSupervisor {
     /// l'ouverture de session, la caméra USB met quelques secondes à revenir sur le bus.
     public static let deviceRetryDelay: TimeInterval = 2
     public static let deviceRetries = 15
+    /// La caméra partie pendant que go2rtc tourne : absence confirmée après ce délai (une coupure brève du bus USB ne
+    /// l'arrête pas), et vérifiée à cet intervalle au cas où le débranchement n'aurait pas été annoncé (spec B3 § 16).
+    public static let absenceConfirmDelay: TimeInterval = 5
+    public static let presenceInterval: TimeInterval = 60
     public static let enabledKey = "go2rtcEnabled"
     /// Code de sortie du gardien quand go2rtc n'a pas pu être lancé.
     public static let missingBinaryStatus: Int32 = 127
@@ -106,6 +110,8 @@ public final class Go2RTCSupervisor {
     public private(set) var logOffsetAtLaunch: UInt64 = 0
     /// Les réglages du prochain lancement ; « Appliquer » les remplace (`Go2RTCSettingsModel`).
     public var configuration: Go2RTCSettings
+    /// go2rtc va s'arrêter parce que sa caméra est partie (journal).
+    @ObservationIgnored public var onCameraLost: (@MainActor () -> Void)?
 
     @ObservationIgnored private let paths: Paths
     @ObservationIgnored private let launcher: any ProcessLauncher
@@ -125,6 +131,15 @@ public final class Go2RTCSupervisor {
     @ObservationIgnored private var deviceRetriesDone = 0
     @ObservationIgnored private var pendingKill: (any Cancellable)?
     @ObservationIgnored private var pendingWatchdog: (any Cancellable)?
+    /// La caméra du yaml en cours ; nil : fichier personnalisé, aucune présence à surveiller.
+    @ObservationIgnored private var launchedCamera: String?
+    @ObservationIgnored private var pendingPresence: (any Cancellable)?
+    @ObservationIgnored private var presenceCheck: Task<Void, Never>?
+    /// Change à chaque vérification programmée ou abandonnée : la réponse d'une lecture dépassée est ignorée.
+    @ObservationIgnored private var presenceTicket = 0
+    @ObservationIgnored private var suspectedAbsent = false
+    /// L'arrêt en cours vient de l'absence de la caméra : il finit en échec « absente », d'où son retour relance go2rtc.
+    @ObservationIgnored private var stoppingForAbsence = false
     @ObservationIgnored private var stopping = false
     @ObservationIgnored private var restartAfterStop = false
     @ObservationIgnored private var quitting = false
@@ -202,7 +217,14 @@ public final class Go2RTCSupervisor {
         if forQuit {
             quitting = true
         }
+        stop(forAbsence: false, completion: completion)
+    }
+
+    /// `forAbsence` : la caméra est partie. Un arrêt demandé ensuite (interrupteur, veille, « Quitter ») le remplace.
+    private func stop(forAbsence: Bool, completion: @escaping @MainActor () -> Void = {}) {
         restartAfterStop = false
+        stoppingForAbsence = forAbsence
+        cancelPresenceCheck()
         pendingRestart?.cancel()
         pendingRestart = nil
         pendingRetry?.cancel()
@@ -316,9 +338,23 @@ public final class Go2RTCSupervisor {
             deviceRetriesDone = 0
             return false
         }
+        if stoppingForAbsence {
+            // Revenue avant la sortie du gardien : go2rtc repart à cette sortie.
+            restartAfterStop = true
+            return true
+        }
         guard waitsForDevice else { return false }
         start()
         return state == .starting
+    }
+
+    /// Un appareil de capture vient d'être débranché (`CaptureDeviceWatcher`), peut-être un autre que la caméra : sa
+    /// présence est lue dans `absenceConfirmDelay`. Toujours absente, go2rtc s'arrête : sinon, chaque demande d'un client
+    /// (le NAS, toutes les 10 s) relancerait un ffmpeg voué à l'échec (constat du 22/12/2026).
+    public func captureDeviceDisconnected() {
+        guard state == .running, !stopping, launchedCamera != nil else { return }
+        suspectedAbsent = true
+        schedulePresenceCheck(after: Self.absenceConfirmDelay)
     }
 
     /// En échec « Caméra OBSBOT absente » ou « Micro OBSBOT absent » : le retour d'un appareil peut le relancer.
@@ -330,6 +366,49 @@ public final class Go2RTCSupervisor {
     /// Attend la fin de la préparation en cours (tests).
     public func waitForPreparation() async {
         await preparation?.value
+    }
+
+    /// Attend la fin de la lecture de présence en cours (tests).
+    func waitForPresence() async {
+        await presenceCheck?.value
+    }
+
+    // MARK: - Présence de la caméra
+
+    private func schedulePresenceCheck(after delay: TimeInterval) {
+        pendingPresence?.cancel()
+        presenceTicket += 1
+        let ticket = presenceTicket
+        pendingPresence = scheduler.schedule(after: delay) { [weak self] in
+            guard let self, let camera = launchedCamera else { return }
+            pendingPresence = nil
+            let preparer = preparer
+            presenceCheck = Task { [weak self] in
+                let present = await Task.detached { await preparer.cameraPresent(named: camera) }.value
+                self?.presenceRead(present, ticket: ticket)
+            }
+        }
+    }
+
+    private func presenceRead(_ present: Bool, ticket: Int) {
+        guard ticket == presenceTicket, state == .running, !stopping else { return }
+        if present {
+            suspectedAbsent = false
+            schedulePresenceCheck(after: Self.presenceInterval)
+        } else if !suspectedAbsent {
+            suspectedAbsent = true
+            schedulePresenceCheck(after: Self.absenceConfirmDelay)
+        } else {
+            onCameraLost?()
+            stop(forAbsence: true)
+        }
+    }
+
+    private func cancelPresenceCheck() {
+        pendingPresence?.cancel()
+        pendingPresence = nil
+        presenceTicket += 1
+        suspectedAbsent = false
     }
 
     // MARK: - Processus
@@ -388,6 +467,7 @@ public final class Go2RTCSupervisor {
     }
 
     private func spawn(_ launch: Go2RTCLaunch, generation launchedGeneration: Int) {
+        Go2RTCJournal.rotate(paths.log)
         logOffsetAtLaunch = Self.size(of: paths.log)
         let launched: any LaunchedProcess
         do {
@@ -412,6 +492,10 @@ public final class Go2RTCSupervisor {
         launchCount += 1
         launchedAt = scheduler.now
         state = .running
+        launchedCamera = launch.camera
+        if launchedCamera != nil {
+            schedulePresenceCheck(after: Self.presenceInterval)
+        }
     }
 
     private func exited(_ exit: ProcessExit) {
@@ -421,9 +505,11 @@ public final class Go2RTCSupervisor {
         pendingKill = nil
         pendingWatchdog?.cancel()
         pendingWatchdog = nil
+        cancelPresenceCheck()
         if stopping {
             stopping = false
-            state = .stopped
+            state = stoppingForAbsence && !restartAfterStop ? .failed(.blocked(.cameraMissing)) : .stopped
+            stoppingForAbsence = false
             let completions = stopCompletions
             stopCompletions = []
             completions.forEach { $0() }
@@ -474,6 +560,7 @@ public final class Go2RTCSupervisor {
             process = nil
             gardienPID = nil
             stopping = false
+            stoppingForAbsence = false
             restartAfterStop = false
             state = .failed(.unkillable)
             let completions = stopCompletions

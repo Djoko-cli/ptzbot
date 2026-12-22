@@ -844,6 +844,186 @@ struct Go2RTCSupervisorTests {
         #expect(supervisor.logOffsetAtLaunch == 15)
     }
 
+    @Test("Journal au-delà de 10 Mo au lancement : renommé en .1 (l'ancien .1 remplacé), la lecture repart de 0 ; à 10 Mo tout juste, gardé")
+    func logRotation() async throws {
+        let directory = try Go2RTCFixtures.directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let log = directory.appending(path: "go2rtc.log")
+        let old = directory.appending(path: "go2rtc.log.1")
+        try Data(count: Int(Go2RTCJournal.maxSize)).write(to: log)
+        let kept = makeSupervisor(log: log)
+        await started(kept)
+        #expect(kept.logOffsetAtLaunch == Go2RTCJournal.maxSize)
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+
+        try Data("avant-dernier\n".utf8).write(to: old)
+        try Data(count: Int(Go2RTCJournal.maxSize) + 1).write(to: log)
+        let rotated = makeSupervisor(log: log)
+        await started(rotated)
+        #expect(rotated.state == .running)
+        #expect(rotated.logOffsetAtLaunch == 0)
+        #expect(!FileManager.default.fileExists(atPath: log.path))
+        #expect(Go2RTCSupervisor.size(of: old) == Go2RTCJournal.maxSize + 1)
+    }
+
+    // MARK: - Caméra partie pendant que go2rtc tourne
+
+    /// go2rtc en marche sur la caméra d'essai.
+    private func runningOnCamera(_ supervisor: Go2RTCSupervisor) async {
+        var launch = FakePreparer.readyLaunch
+        launch.camera = Go2RTCFixtures.camera
+        preparer.result = .ready(launch)
+        await started(supervisor)
+    }
+
+    /// Le temps passe, puis la lecture de présence qu'il a pu lancer se termine.
+    private func pass(_ delay: TimeInterval, _ supervisor: Go2RTCSupervisor) async {
+        scheduler.advance(by: delay)
+        await supervisor.waitForPresence()
+    }
+
+    @Test("Caméra débranchée en marche, toujours absente 5 s après : go2rtc s'arrête, « absente » ; elle revient, il repart")
+    func cameraLeaves() async throws {
+        let supervisor = makeSupervisor()
+        var lost = 0
+        supervisor.onCameraLost = { lost += 1 }
+        await runningOnCamera(supervisor)
+        let process = try #require(launcher.last)
+        preparer.presentCameras = []
+        supervisor.captureDeviceDisconnected()
+        await pass(Go2RTCSupervisor.absenceConfirmDelay - 0.1, supervisor)
+        #expect(supervisor.state == .running)
+        #expect(preparer.presenceReads.isEmpty)
+        await pass(0.1, supervisor)
+        #expect(preparer.presenceReads == [Go2RTCFixtures.camera])
+        #expect(process.terminations == 1)
+        #expect(supervisor.state == .failed(.blocked(.cameraMissing)))
+        #expect(supervisor.isEnabled, "l'interrupteur reste allumé")
+        #expect(lost == 1)
+        await pass(600, supervisor)
+        #expect(launcher.launched.count == 1, "aucune relance tant qu'elle est absente")
+        #expect(preparer.presenceReads.count == 1)
+
+        preparer.presentCameras = [Go2RTCFixtures.camera]
+        #expect(supervisor.captureDeviceConnected())
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == .running)
+        #expect(launcher.launched.count == 2)
+    }
+
+    @Test("Coupure brève, ou un autre appareil débranché : la caméra est là 5 s après, go2rtc continue")
+    func briefDisconnection() async throws {
+        let supervisor = makeSupervisor()
+        await runningOnCamera(supervisor)
+        supervisor.captureDeviceDisconnected()
+        await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
+        #expect(preparer.presenceReads.count == 1)
+        #expect(supervisor.state == .running)
+        #expect(launcher.last?.terminations == 0)
+    }
+
+    @Test("Débranchement jamais annoncé : la vérification des 60 s le voit, confirme 5 s après, puis arrête")
+    func missedDisconnection() async throws {
+        let supervisor = makeSupervisor()
+        await runningOnCamera(supervisor)
+        await pass(Go2RTCSupervisor.presenceInterval, supervisor)
+        #expect(supervisor.state == .running)
+        preparer.presentCameras = []
+        await pass(Go2RTCSupervisor.presenceInterval, supervisor)
+        #expect(supervisor.state == .running, "une seule lecture ne suffit pas")
+        await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
+        #expect(supervisor.state == .failed(.blocked(.cameraMissing)))
+        #expect(preparer.presenceReads.count == 3)
+    }
+
+    @Test("Une lecture absente puis une présente : l'absence suivante doit être confirmée de nouveau")
+    func absenceIsForgotten() async throws {
+        let supervisor = makeSupervisor()
+        await runningOnCamera(supervisor)
+        preparer.presentCameras = []
+        await pass(Go2RTCSupervisor.presenceInterval, supervisor)
+        preparer.presentCameras = [Go2RTCFixtures.camera]
+        await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
+        preparer.presentCameras = []
+        await pass(Go2RTCSupervisor.presenceInterval, supervisor)
+        #expect(supervisor.state == .running)
+        #expect(preparer.presenceReads.count == 3)
+    }
+
+    @Test("La caméra revient pendant l'arrêt : go2rtc repart à la sortie du gardien")
+    func cameraBackWhileStopping() async throws {
+        let supervisor = makeSupervisor()
+        await runningOnCamera(supervisor)
+        let process = try #require(launcher.last)
+        process.ignoresTerminate = true
+        preparer.presentCameras = []
+        supervisor.captureDeviceDisconnected()
+        await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
+        #expect(process.terminations == 1)
+        #expect(supervisor.captureDeviceConnected())
+        #expect(launcher.launched.count == 1, "jamais deux gardiens")
+        process.exit(ProcessExit(status: 0, signaled: false))
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == .running)
+        #expect(launcher.launched.count == 2)
+    }
+
+    @Test("Interrupteur éteint pendant l'arrêt pour absence : arrêté, et non « absente » ; le retour de la caméra ne relance rien")
+    func switchedOffWhileStopping() async throws {
+        let supervisor = makeSupervisor()
+        await runningOnCamera(supervisor)
+        let process = try #require(launcher.last)
+        process.ignoresTerminate = true
+        preparer.presentCameras = []
+        supervisor.captureDeviceDisconnected()
+        await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
+        supervisor.setEnabled(false)
+        #expect(!supervisor.captureDeviceConnected())
+        process.exit(ProcessExit(status: 0, signaled: false))
+        #expect(supervisor.state == .stopped)
+        #expect(launcher.launched.count == 1)
+    }
+
+    @Test("Veille pendant l'arrêt pour absence : en pause ; le vrai réveil relance")
+    func sleepWhileStopping() async throws {
+        let supervisor = makeSupervisor()
+        await runningOnCamera(supervisor)
+        let process = try #require(launcher.last)
+        process.ignoresTerminate = true
+        preparer.presentCameras = []
+        supervisor.captureDeviceDisconnected()
+        await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
+        var paused = false
+        supervisor.pauseForSleep { paused = true }
+        #expect(!supervisor.captureDeviceConnected(), "réveil sombre : rien ne part")
+        process.exit(ProcessExit(status: 0, signaled: false))
+        #expect(paused)
+        #expect(supervisor.state == .stopped)
+        #expect(supervisor.resumeAfterSleep() == .relaunched)
+        await supervisor.waitForPreparation()
+        #expect(launcher.launched.count == 2)
+    }
+
+    @Test("Fichier personnalisé (pas de caméra connue), ou go2rtc arrêté : aucune vérification de présence")
+    func noPresenceCheck() async throws {
+        preparer.presentCameras = []
+        let custom = makeSupervisor()
+        await started(custom)
+        custom.captureDeviceDisconnected()
+        await pass(600, custom)
+        #expect(custom.state == .running)
+        custom.stop()
+
+        let stopped = makeSupervisor()
+        await runningOnCamera(stopped)
+        stopped.captureDeviceDisconnected()
+        stopped.stop()
+        stopped.captureDeviceDisconnected()
+        await pass(600, stopped)
+        #expect(stopped.state == .stopped)
+        #expect(preparer.presenceReads.isEmpty)
+    }
+
     @Test("Chemins de l'app : gardien et go2rtc dans Helpers, yaml dans le dossier de PTZBot, journal à côté de ptzd.log")
     func appPaths() {
         let paths = AppPaths(bundle: URL(fileURLWithPath: "/Applications/PTZBot.app"), home: URL(fileURLWithPath: "/maison/exemple"))
