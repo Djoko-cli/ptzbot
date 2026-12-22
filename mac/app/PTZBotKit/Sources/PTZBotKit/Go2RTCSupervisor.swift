@@ -339,9 +339,17 @@ public final class Go2RTCSupervisor {
             return false
         }
         if stoppingForAbsence {
-            // Revenue avant la sortie du gardien : go2rtc repart à cette sortie.
-            restartAfterStop = true
-            return true
+            // Revenue avant la sortie du gardien : go2rtc repart à cette sortie. Vrai une seule fois : la caméra et son
+            // micro s'annoncent chacun.
+            defer { restartAfterStop = true }
+            return !restartAfterStop
+        }
+        if state == .running, !stopping, launchedCamera != nil {
+            // Une lecture en cours a pu voir la liste juste avant ce retour : elle est périmée, et arrêterait go2rtc sans
+            // plus aucun signal pour le relancer.
+            suspectedAbsent = false
+            schedulePresenceCheck(after: Self.absenceConfirmDelay)
+            return false
         }
         guard waitsForDevice else { return false }
         start()

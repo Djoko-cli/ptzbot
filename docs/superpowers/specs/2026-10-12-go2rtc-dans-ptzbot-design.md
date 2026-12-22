@@ -498,9 +498,10 @@ Djoko le 31/10/2026, à partir d'un diagnostic fait en lecture seule.
   (`absenceConfirmDelay` : une coupure brève n'arrête rien), et toutes les 60 s (`presenceInterval`) si l'annonce a manqué ;
   dans ce cas, une absence lue doit être confirmée 5 s après.
 - **Absente** : go2rtc s'arrête en douceur et finit en échec « Caméra OBSBOT absente », interrupteur allumé. Le retour d'un
-  appareil le relance, comme depuis la 1.3.0 ; revenue pendant l'arrêt, il repart à la sortie du gardien. Les clients
+  appareil le relance, comme depuis la 1.3.0 ; revenue pendant l'arrêt, il repart à la sortie du gardien ; revenue
+  pendant une lecture, celle-ci est ignorée et refaite 5 s après. Les clients
   reçoivent un refus de connexion. Interrupteur éteint, veille ou « Quitter » pendant cet arrêt l'emportent.
 - **Seule la caméra compte** : un micro qui ne se lit plus peut venir de coreaudiod figé, qui a sa propre alerte.
 - **Fichier personnalisé** : aucune surveillance, PTZBot ne sait pas quelle caméra il emploie.
 - **Journal** : au-delà de 10 Mo, `go2rtc.log` est renommé en `go2rtc.log.1` (l'ancien `.1` est remplacé) juste avant un
-  lancement, quand ni go2rtc ni le gardien n'y écrivent. Un go2rtc qui tourne des semaines peut dépasser ce seuil.
+  lancement ; les dernières lignes d'un gardien resté d'une session tuée suivent alors dans `.1`. Un go2rtc qui tourne des semaines peut dépasser ce seuil.

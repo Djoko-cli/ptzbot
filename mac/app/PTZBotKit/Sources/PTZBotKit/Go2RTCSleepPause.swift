@@ -184,7 +184,8 @@ enum Go2RTCJournal {
     static let maxSize: UInt64 = 10 * 1024 * 1024
 
     /// Au-delà de `maxSize`, renomme le journal en `.1`, à la place du précédent. Appelée avant un lancement seulement :
-    /// ni go2rtc ni le gardien n'y écrivent alors. Les erreurs sont ignorées : le journal ne bloque jamais go2rtc.
+    /// plus personne n'y écrit, sauf le gardien d'une session tuée, dont les dernières lignes suivent alors dans `.1`. Les
+    /// erreurs sont ignorées : le journal ne bloque jamais go2rtc.
     @MainActor
     static func rotate(_ url: URL) {
         guard Go2RTCSupervisor.size(of: url) > maxSize else { return }

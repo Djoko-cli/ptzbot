@@ -961,11 +961,54 @@ struct Go2RTCSupervisorTests {
         await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
         #expect(process.terminations == 1)
         #expect(supervisor.captureDeviceConnected())
+        #expect(!supervisor.captureDeviceConnected(), "son micro s'annonce ensuite : une seule ligne au journal")
         #expect(launcher.launched.count == 1, "jamais deux gardiens")
         process.exit(ProcessExit(status: 0, signaled: false))
         await supervisor.waitForPreparation()
         #expect(supervisor.state == .running)
         #expect(launcher.launched.count == 2)
+    }
+
+    @Test("La caméra revient pendant la lecture qui l'a vue absente : réponse périmée, go2rtc continue ; relue 5 s après")
+    func cameraBackWhileReading() async throws {
+        let supervisor = makeSupervisor()
+        await runningOnCamera(supervisor)
+        preparer.presentCameras = []
+        preparer.holdsPresence = true
+        supervisor.captureDeviceDisconnected()
+        scheduler.advance(by: Go2RTCSupervisor.absenceConfirmDelay)
+        #expect(await waitUntil { preparer.isPresenceHeld })
+        preparer.presentCameras = [Go2RTCFixtures.camera]
+        preparer.holdsPresence = false
+        #expect(!supervisor.captureDeviceConnected())
+        preparer.releasePresence()
+        await supervisor.waitForPresence()
+        #expect(supervisor.state == .running)
+        #expect(launcher.last?.terminations == 0)
+        await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
+        #expect(preparer.presenceReads.count == 2)
+        #expect(supervisor.state == .running)
+    }
+
+    @Test("« Appliquer » pendant l'arrêt pour absence : go2rtc repart à la sortie ; « Quitter » : arrêté, rien ne repart",
+          arguments: [false, true])
+    func restartOrQuitWhileStopping(quit: Bool) async throws {
+        let supervisor = makeSupervisor()
+        await runningOnCamera(supervisor)
+        let process = try #require(launcher.last)
+        process.ignoresTerminate = true
+        preparer.presentCameras = []
+        supervisor.captureDeviceDisconnected()
+        await pass(Go2RTCSupervisor.absenceConfirmDelay, supervisor)
+        if quit {
+            supervisor.stop(forQuit: true)
+        } else {
+            supervisor.restart()
+        }
+        process.exit(ProcessExit(status: 0, signaled: false))
+        await supervisor.waitForPreparation()
+        #expect(supervisor.state == (quit ? .stopped : .running))
+        #expect(launcher.launched.count == (quit ? 1 : 2))
     }
 
     @Test("Interrupteur éteint pendant l'arrêt pour absence : arrêté, et non « absente » ; le retour de la caméra ne relance rien")

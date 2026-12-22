@@ -24,6 +24,8 @@ final class FakePreparer: Go2RTCPreparing, @unchecked Sendable {
     private var _holds = false
     private var _presentCameras: Set<String> = [Go2RTCFixtures.camera]
     private var _presenceReads: [String] = []
+    private var _holdsPresence = false
+    private var heldPresence: CheckedContinuation<Void, Never>?
     private var held: CheckedContinuation<Void, Never>?
 
     var result: Go2RTCPreparation {
@@ -56,11 +58,33 @@ final class FakePreparer: Go2RTCPreparing, @unchecked Sendable {
     /// Les noms cherchés par `cameraPresent`, dans l'ordre.
     var presenceReads: [String] { lock.withLock { _presenceReads } }
 
-    func cameraPresent(named name: String) async -> Bool {
-        lock.withLock {
-            _presenceReads.append(name)
-            return _presentCameras.contains(name)
+    /// Retient la réponse de `cameraPresent`, déjà lue, jusqu'à `releasePresence()`.
+    var holdsPresence: Bool {
+        get { lock.withLock { _holdsPresence } }
+        set { lock.withLock { _holdsPresence = newValue } }
+    }
+
+    var isPresenceHeld: Bool { lock.withLock { heldPresence != nil } }
+
+    func releasePresence() {
+        let continuation = lock.withLock {
+            defer { heldPresence = nil }
+            return heldPresence
         }
+        continuation?.resume()
+    }
+
+    func cameraPresent(named name: String) async -> Bool {
+        let (present, holds) = lock.withLock {
+            _presenceReads.append(name)
+            return (_presentCameras.contains(name), _holdsPresence)
+        }
+        if holds {
+            await withCheckedContinuation { continuation in
+                lock.withLock { heldPresence = continuation }
+            }
+        }
+        return present
     }
 
     /// Les réglages de chaque préparation, dans l'ordre.

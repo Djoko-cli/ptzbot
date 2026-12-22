@@ -53,8 +53,6 @@ struct CaptureDeviceWatcherTests {
         #expect(calls == 1)
     }
 
-    /// L'en-tête d'AVFoundation ne dit pas sur quel fil la notification part : l'action, isolée au MainActor, doit tourner
-    /// sur le fil principal même quand elle est publiée ailleurs (sinon `MainActor.assumeIsolated` arrête l'app).
     @Test("« Débranché » a sa propre action, sans déclencher celle du branchement ; plus rien une fois arrêté")
     func disconnection() async {
         let center = NotificationCenter()
@@ -100,8 +98,13 @@ struct CaptureDeviceWatcherTests {
         let lines = try String(contentsOf: paths.go2rtcLog, encoding: .utf8).split(separator: "\n").map { $0.dropFirst(9) }
         #expect(lines == ["PTZBot : caméra OBSBOT débranchée : go2rtc arrêté jusqu'à son retour",
                           "PTZBot : appareil de capture branché : go2rtc relancé"])
+        for line in lines {
+            #expect(Go2RTCLogPatterns.scan(String(line)) == Go2RTCLogScan(), "prise pour une panne : \(line)")
+        }
     }
 
+    /// L'en-tête d'AVFoundation ne dit pas sur quel fil la notification part : l'action, isolée au MainActor, doit tourner
+    /// sur le fil principal même quand elle est publiée ailleurs (sinon `MainActor.assumeIsolated` arrête l'app).
     @Test("Notification publiée hors du fil principal : l'action tourne quand même sur le fil principal")
     func notificationFromBackgroundThread() async {
         let center = NotificationCenter()
