@@ -1,11 +1,12 @@
 import PTZBotKit
 import SwiftUI
 
-/// L'onglet « Général » des Réglages (spec distribution § 8) : les mises à jour, l'ouverture à la connexion, la langue et
-/// la version. La fenêtre et ses onglets sont dans `SettingsWindowController`.
+/// L'onglet « Général » des Réglages (spec distribution § 8) : les mises à jour, l'ouverture à la connexion, le raccourci
+/// de « Recentrer », la langue et la version. La fenêtre et ses onglets sont dans `SettingsWindowController`.
 struct GeneralSettingsView: View {
     let model: SettingsModel
     let language: AppLanguageModel
+    let recenterShortcut: RecenterShortcutModel
 
     private var loginItem: LoginItemModel {
         model.loginItem
@@ -33,6 +34,9 @@ struct GeneralSettingsView: View {
                 if let error = loginItem.lastError {
                     Text(error).font(.caption).foregroundStyle(.red)
                 }
+            }
+            Section {
+                ShortcutField(model: recenterShortcut)
             }
             Section {
                 // « Français » et « English » sont toujours écrits dans leur langue.

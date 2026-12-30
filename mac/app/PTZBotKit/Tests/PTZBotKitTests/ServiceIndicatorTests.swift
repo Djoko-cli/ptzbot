@@ -70,13 +70,14 @@ struct ServiceIndicatorTests {
             == ServiceIndicator(tone: .attention, line: "coreaudiod ne répond pas : la caméra est bloquée"))
     }
 
-    @Test("Survol : le nom go2rtc, puis aucun client, un client, plusieurs avec le détail par protocole ; sans lecture, le nom seul")
+    @Test("Survol : ce que fait la ligne, puis, dessous, le nom go2rtc et aucun client, un client, plusieurs avec le détail par protocole ; sans lecture, le nom seul")
     func help() {
-        #expect(Labels.go2rtcHelp(nil) == "go2rtc")
-        #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: Go2RTCClients(), hasActiveProducer: true)) == "go2rtc · Aucun client")
-        #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: Go2RTCClients(byType: ["rtsp": 1]), hasActiveProducer: true)) == "go2rtc · 1 client · RTSP ×1")
+        let purpose = "Envoie l'image à l'app iPhone et à votre enregistreur vidéo (NVR).\n"
+        #expect(Labels.go2rtcHelp(nil) == purpose + "go2rtc")
+        #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: Go2RTCClients(), hasActiveProducer: true)) == purpose + "go2rtc · Aucun client")
+        #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: Go2RTCClients(byType: ["rtsp": 1]), hasActiveProducer: true)) == purpose + "go2rtc · 1 client · RTSP ×1")
         let mixed = Go2RTCClients(byType: ["webrtc": 1, "rtsp": 2, "zz": 1, "": 1])
-        #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: mixed, hasActiveProducer: true)) == "go2rtc · 5 clients · RTSP ×2, WebRTC ×1, autre ×1, ZZ ×1")
+        #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: mixed, hasActiveProducer: true)) == purpose + "go2rtc · 5 clients · RTSP ×2, WebRTC ×1, autre ×1, ZZ ×1")
     }
 
     @Test("Les textes de go2rtc en anglais")
@@ -86,8 +87,9 @@ struct ServiceIndicatorTests {
             #expect(Labels.coreAudioStuck == "coreaudiod is not responding: the camera is stuck")
             #expect(Labels.capturesStuck == "ffmpeg captures are stuck")
             #expect(Labels.capturesStuckLong == "ffmpeg captures are stuck: open the log")
-            #expect(Labels.quitStopsCamera == "Quitting PTZBot also stops the HomeKit camera.")
-            #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: Go2RTCClients(byType: ["rtsp": 2]), hasActiveProducer: true)) == "go2rtc · 2 clients · RTSP ×2")
+            #expect(Labels.quitStopsCamera == "Quitting PTZBot also stops the NVR stream.")
+            let purpose = "Sends the picture to the iPhone app and to your network video recorder (NVR).\n"
+            #expect(Labels.go2rtcHelp(Go2RTCStreamStatus(clients: Go2RTCClients(byType: ["rtsp": 2]), hasActiveProducer: true)) == purpose + "go2rtc · 2 clients · RTSP ×2")
         }
     }
 }

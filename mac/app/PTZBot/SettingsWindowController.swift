@@ -53,17 +53,19 @@ final class SettingsWindowController {
     private let camera: Go2RTCSettingsModel
     private let app: AppController
     private let sdk: SDKWindowModel
+    private let recenterShortcut: RecenterShortcutModel
     /// Créée à la première ouverture, puis gardée : elle rouvre sur le même onglet.
     private var window: NSWindow?
     private var tabs: SettingsTabViewController?
 
     init(settings: SettingsModel, language: AppLanguageModel, camera: Go2RTCSettingsModel, app: AppController,
-         sdk: SDKWindowModel) {
+         sdk: SDKWindowModel, recenterShortcut: RecenterShortcutModel) {
         self.settings = settings
         self.language = language
         self.camera = camera
         self.app = app
         self.sdk = sdk
+        self.recenterShortcut = recenterShortcut
     }
 
     /// Montre la fenêtre au premier plan, sur le dernier onglet ouvert : l'app n'a pas d'icône dans le Dock pour l'y amener.
@@ -92,7 +94,8 @@ final class SettingsWindowController {
         let saved = UserDefaults.standard.string(forKey: SettingsTab.defaultsKey).flatMap(SettingsTab.init(rawValue:))
         for tab in SettingsTab.allCases {
             // Contenu changé (installation du SDK, encart d'import, erreur affichée…) : la fenêtre suit, si la page est visible.
-            let page = SettingsPage(tab: tab, settings: settings, language: language, camera: camera, app: app, sdk: sdk) {
+            let page = SettingsPage(tab: tab, settings: settings, language: language, camera: camera, app: app, sdk: sdk,
+                                    recenterShortcut: recenterShortcut) {
                 [weak controller] _ in
                 controller?.contentChanged(of: tab)
             }
@@ -156,6 +159,7 @@ private struct SettingsPage: View {
     let camera: Go2RTCSettingsModel
     let app: AppController
     let sdk: SDKWindowModel
+    let recenterShortcut: RecenterShortcutModel
     /// Appelé à chaque changement de hauteur de la page.
     let onHeight: @MainActor (CGFloat) -> Void
 
@@ -163,7 +167,7 @@ private struct SettingsPage: View {
         Group {
             switch tab {
             case .general:
-                GeneralSettingsView(model: settings, language: language)
+                GeneralSettingsView(model: settings, language: language, recenterShortcut: recenterShortcut)
             case .camera:
                 CameraSettingsView(model: camera)
             case .sdk:

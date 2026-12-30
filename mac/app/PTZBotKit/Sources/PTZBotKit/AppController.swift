@@ -187,7 +187,7 @@ public final class AppController {
         Task.detached { toolchain.requestInstall() }
     }
 
-    /// « Quitter » arrête aussi la caméra HomeKit : la confirmation le dit quand go2rtc est allumé (spec B3 § 3.3).
+    /// « Quitter » arrête aussi le flux du NVR : la confirmation le dit quand go2rtc est allumé (spec B3 § 3.3).
     public var quitStopsCamera: Bool {
         go2rtc?.isEnabled == true
     }

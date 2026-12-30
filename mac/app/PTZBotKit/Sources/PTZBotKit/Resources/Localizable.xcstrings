@@ -3282,19 +3282,19 @@
         }
       }
     },
-    "Quitter PTZBot arrête aussi la caméra HomeKit.": {
+    "Quitter PTZBot arrête aussi le flux du NVR.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitting PTZBot also stops the HomeKit camera."
+            "value": "Quitting PTZBot also stops the NVR stream."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quitter PTZBot arrête aussi la caméra HomeKit."
+            "value": "Quitter PTZBot arrête aussi le flux du NVR."
           }
         }
       }
@@ -3418,19 +3418,19 @@
         }
       }
     },
-    "Le flux HomeKit sera coupé quelques secondes.": {
+    "Le flux du NVR sera coupé quelques secondes.": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The HomeKit stream will stop for a few seconds."
+            "value": "The NVR stream will stop for a few seconds."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le flux HomeKit sera coupé quelques secondes."
+            "value": "Le flux du NVR sera coupé quelques secondes."
           }
         }
       }
@@ -3482,6 +3482,193 @@
           "stringUnit": {
             "state": "translated",
             "value": "launchd n'a pas lancé le gardien de go2rtc."
+          }
+        }
+      }
+    },
+    "Envoie l'image à l'app iPhone et à votre enregistreur vidéo (NVR).": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sends the picture to the iPhone app and to your network video recorder (NVR)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoie l'image à l'app iPhone et à votre enregistreur vidéo (NVR)."
+          }
+        }
+      }
+    },
+    "Espace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Space"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Espace"
+          }
+        }
+      }
+    },
+    "Utilisez au moins deux touches parmi ⌃, ⌥ et ⌘, ou une touche de fonction.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use at least two of ⌃, ⌥, and ⌘, or a function key."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utilisez au moins deux touches parmi ⌃, ⌥ et ⌘, ou une touche de fonction."
+          }
+        }
+      }
+    },
+    "macOS utilise déjà %@ : choisissez un autre raccourci.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS already uses %@: choose another shortcut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS utilise déjà %@ : choisissez un autre raccourci."
+          }
+        }
+      }
+    },
+    "macOS a refusé %@ : choisissez un autre raccourci.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS refused %@: choose another shortcut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS a refusé %@ : choisissez un autre raccourci."
+          }
+        }
+      }
+    },
+    "Recentrer la caméra": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recenter the camera"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recentrer la caméra"
+          }
+        }
+      }
+    },
+    "Enregistrer un raccourci": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record Shortcut"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrer un raccourci"
+          }
+        }
+      }
+    },
+    "Tapez le raccourci…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the shortcut…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tapez le raccourci…"
+          }
+        }
+      }
+    },
+    "Effacer le raccourci": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear Shortcut"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effacer le raccourci"
+          }
+        }
+      }
+    },
+    "Fonctionne depuis toutes les apps, tant que PTZBot est ouvert.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Works from any app, as long as PTZBot is open."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fonctionne depuis toutes les apps, tant que PTZBot est ouvert."
+          }
+        }
+      }
+    },
+    "Échap annule, ⌫ efface le raccourci.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esc cancels, ⌫ clears the shortcut."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Échap annule, ⌫ efface le raccourci."
           }
         }
       }

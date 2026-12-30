@@ -1293,19 +1293,19 @@
         }
       }
     },
-    "Vidéo en direct et Maison": {
+    "Vidéo en direct et NVR": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live video and Home"
+            "value": "Live video and NVR"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vidéo en direct et Maison"
+            "value": "Vidéo en direct et NVR"
           }
         }
       }

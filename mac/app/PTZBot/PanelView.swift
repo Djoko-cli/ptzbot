@@ -11,6 +11,7 @@ struct PanelView: View {
     let network: LocalNetworkState
     let go2rtc: Go2RTCSupervisor
     let go2rtcMonitor: Go2RTCMonitor
+    let recenterShortcut: RecenterShortcutModel
     /// La fenêtre des Réglages : le lien « Installer le SDK… » l'ouvre sur « SDK OBSBOT ».
     let settingsWindow: SettingsWindowController
     @Environment(\.openWindow) private var openWindow
@@ -193,11 +194,11 @@ struct PanelView: View {
     private var go2rtcRow: some View {
         let indicator = Labels.go2rtcIndicator(go2rtc.state, isEnabled: go2rtc.isEnabled, usesCustomFile: go2rtc.usesCustomFile,
                                                health: go2rtcMonitor.health)
-        return PanelRow(icon: "video", title: AppText.text("Vidéo en direct et Maison")) {
+        return PanelRow(icon: "video", title: AppText.text("Vidéo en direct et NVR")) {
             HStack(spacing: 8) {
                 StatusDot(tone: indicator.tone)
                 Toggle(isOn: Binding(get: { go2rtc.isEnabled }, set: { go2rtc.setEnabled($0) })) {
-                    Text(AppText.text("Vidéo en direct et Maison"))
+                    Text(AppText.text("Vidéo en direct et NVR"))
                 }
                     .labelsHidden()
                     .toggleStyle(.switch)
@@ -279,11 +280,16 @@ struct PanelView: View {
             // Recentrer (spec caméra coincée § 5) : réveil si la caméra dort, puis 0°/0°, même suivi IA activé ; grisé
             // pendant la vie privée et caméra absente (ptzd arrêté : toute la section l'est). La note vient du gardien.
             PanelRow(icon: "scope", title: AppText.text("Position")) {
-                Button(AppText.text("Recentrer")) {
-                    model.recenter()
+                HStack(spacing: 8) {
+                    if let shortcut = recenterShortcut.activeLabel {
+                        Text(shortcut).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Button(AppText.text("Recentrer")) {
+                        model.recenter()
+                    }
+                    .controlSize(.small)
+                    .disabled(!Labels.recenterEnabled(model.state))
                 }
-                .controlSize(.small)
-                .disabled(!Labels.recenterEnabled(model.state))
             } notes: {
                 if let note = Labels.positionNote(model.state) {
                     PanelNote(note, color: .orange)
@@ -376,7 +382,7 @@ struct PanelView: View {
                 }
                 Spacer()
                 Button(Labels.quit) {
-                    // go2rtc allumé : quitter arrête aussi la caméra HomeKit, ce que la confirmation dit (spec B3 § 3.3).
+                    // go2rtc allumé : quitter arrête aussi le flux du NVR, ce que la confirmation dit (spec B3 § 3.3).
                     guard !app.quitStopsCamera || QuitConfirmation.ask() else { return }
                     // Un appairage ouvert est fermé avant de partir ; l'envoi est asynchrone, d'où le court délai.
                     // La fin de l'app attend ensuite l'arrêt de ptzd et de go2rtc, 16 s au plus (AppDelegate).

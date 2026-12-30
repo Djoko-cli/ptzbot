@@ -137,9 +137,14 @@ extension Labels {
         }
     }
 
-    /// Le survol de la rangée vidéo : le nom technique du service (celui du journal), puis le nombre de clients et le
-    /// détail par protocole ; le nom seul sans lecture de l'API.
+    /// Le survol de la rangée vidéo : ce qu'elle fait (« NVR » pourrait laisser croire que PTZBot enregistre), puis, à la
+    /// ligne, le nom technique du service (celui du journal), le nombre de clients et le détail par protocole ; le nom seul
+    /// sans lecture de l'API.
     public static func go2rtcHelp(_ stream: Go2RTCStreamStatus?) -> String {
+        Localization.text("Envoie l'image à l'app iPhone et à votre enregistreur vidéo (NVR).") + "\n" + go2rtcClientsLine(stream)
+    }
+
+    private static func go2rtcClientsLine(_ stream: Go2RTCStreamStatus?) -> String {
         guard let clients = stream?.clients else { return "go2rtc" }
         let count = clients.total
         let detail = switch count {
@@ -171,5 +176,5 @@ extension Labels {
     public static var cameraAccessDenied: String { Localization.text("Accès à la caméra refusé") }
     public static var customConfigFile: String { Localization.text("Fichier de configuration personnalisé") }
     /// La confirmation de « Quitter » quand go2rtc est allumé (spec B3 § 3.3).
-    public static var quitStopsCamera: String { Localization.text("Quitter PTZBot arrête aussi la caméra HomeKit.") }
+    public static var quitStopsCamera: String { Localization.text("Quitter PTZBot arrête aussi le flux du NVR.") }
 }

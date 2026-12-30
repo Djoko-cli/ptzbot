@@ -13,6 +13,7 @@ struct PTZBotApp: App {
         MenuBarExtra {
             PanelView(model: delegate.panel, talkback: delegate.talkback, settings: delegate.settings, app: delegate.controller,
                       network: delegate.network, go2rtc: delegate.go2rtc, go2rtcMonitor: delegate.go2rtcMonitor,
+                      recenterShortcut: delegate.recenterShortcut,
                       settingsWindow: delegate.settingsWindow)
                 .followsLanguage(delegate.language)
         } label: {
@@ -61,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let sleepWatcher: SystemSleepWatcher
     /// Une caméra ou un micro branché : go2rtc en échec « absente » repart sans geste.
     let deviceWatcher: CaptureDeviceWatcher
+    /// Le raccourci global de « Recentrer », choisi dans les Réglages.
+    let recenterShortcut: RecenterShortcutModel
     private var started = false
 
     override init() {
@@ -106,8 +109,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             shortVersion: info?["CFBundleShortVersionString"] as? String,
             bundleVersion: bundleVersion
         )
+        recenterShortcut = RecenterShortcutModel(
+            settings: UserDefaultsSettingsStore(defaults: .standard),
+            hotKeys: CarbonHotKeys(),
+            canRecenter: { [panel, controller] in
+                Labels.recenterAvailable(controller.supervisor.state, connection: panel.service, legacy: controller.legacy == .kept,
+                                         camera: panel.state)
+            },
+            recenter: { [panel] in panel.recenter() },
+            alert: { NSSound.beep() }
+        )
         settingsWindow = SettingsWindowController(settings: settings, language: language, camera: cameraSettings,
-                                                  app: controller, sdk: sdkWindow)
+                                                  app: controller, sdk: sdkWindow, recenterShortcut: recenterShortcut)
         super.init()
         controller.onConfigReady = { [panel] in
             panel.reloadConfig(.load(from: paths.config))
@@ -126,6 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !started else { return }
         started = true
         panel.start()
+        recenterShortcut.start()
         // Migration depuis la 1.0.4 (désinscription de l'ancien agent, attendue) ou mise à jour de l'agent classique, hors du
         // fil de l'interface : l'état se relit une fois qu'elles sont faites.
         Task { [talkback] in
