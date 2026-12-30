@@ -1,5 +1,5 @@
+import AppKit
 import Carbon.HIToolbox
-import Foundation
 
 /// Un raccourci clavier global : une touche, désignée par son code physique (il ne dépend pas de la disposition du
 /// clavier), et ses touches de modification. Le nom affiché, lui, suit la disposition en cours (`KeyNames`).
@@ -27,11 +27,39 @@ public struct KeyShortcut: Equatable, Sendable {
         self.modifiers = modifiers.intersection(.all)
     }
 
+    /// Une frappe, telle qu'AppKit la livre.
+    public init(keyCode: Int, flags: NSEvent.ModifierFlags) {
+        var modifiers: Modifiers = []
+        if flags.contains(.control) { modifiers.insert(.control) }
+        if flags.contains(.option) { modifiers.insert(.option) }
+        if flags.contains(.shift) { modifiers.insert(.shift) }
+        if flags.contains(.command) { modifiers.insert(.command) }
+        self.init(keyCode: keyCode, modifiers: modifiers)
+    }
+
     /// Au moins deux touches parmi ⌃, ⌥ et ⌘, ou une touche de fonction. Un raccourci global passe avant l'app au premier
     /// plan : ⌘C ou ⌃C seraient volés partout, et ⌥ seule, avec ou sans ⇧, sert à taper des caractères.
     public var isAllowed: Bool {
         guard Self.keyCodes.contains(keyCode) else { return false }
         return Self.functionKeys[keyCode] != nil || modifiers.subtracting(.shift).rawValue.nonzeroBitCount >= 2
+    }
+
+    /// Les raccourcis de menu que presque toutes les apps partagent, et le verrouillage de l'écran : `CopySymbolicHotKeys` ne
+    /// les liste pas. Par le caractère de la touche, comme les menus : ils suivent la disposition du clavier.
+    static let commonShortcuts: [(character: String, modifiers: Modifiers)] = [
+        ("q", [.control, .command]), // verrouiller l'écran
+        ("f", [.control, .command]), // plein écran
+        ("h", [.option, .command]), // masquer les autres
+        ("m", [.option, .command]), // tout réduire
+        ("w", [.option, .command]), // tout fermer
+        ("c", [.option, .command]), // copier le style, le chemin
+        ("v", [.option, .command]), // coller le style, déplacer
+        ("v", [.option, .shift, .command]), // coller sans la mise en forme
+    ]
+
+    func isCommon(character: (Int) -> String?) -> Bool {
+        guard let typed = character(keyCode)?.lowercased() else { return false }
+        return Self.commonShortcuts.contains { $0.character == typed && $0.modifiers == modifiers }
     }
 
     // MARK: - Préférences

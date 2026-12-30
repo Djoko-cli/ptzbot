@@ -1,5 +1,5 @@
+import AppKit
 import Carbon.HIToolbox
-import Foundation
 import NacelleProtocol
 import Testing
 @testable import PTZBotKit
@@ -222,6 +222,32 @@ struct RecenterShortcutTests {
         #expect(used(kVK_F5, .command))
         #expect(!used(kVK_ANSI_R, [.control, .option]))
         #expect(!used(kVK_ANSI_T, [.control, .option, .command]))
+    }
+
+    @Test("Raccourcis communs à toutes les apps (verrouiller, plein écran, masquer…) : refusés, d'après le caractère de la touche")
+    func commonShortcuts() {
+        // AZERTY : la touche physique A donne « q ».
+        hotKeys.characters[kVK_ANSI_A] = "q"
+        let model = makeModel()
+        model.beginRecording()
+        let lock = KeyShortcut(keyCode: kVK_ANSI_A, modifiers: [.control, .command])
+        model.typed(lock)
+        #expect(model.refusal == .usedBySystem(lock))
+        #expect(model.refusalText == "macOS utilise déjà ⌃⌘Q : choisissez un autre raccourci.")
+        // La touche physique Q donne « a » : libre, comme le même caractère avec d'autres modificateurs.
+        #expect(!other.isCommon(character: hotKeys.character(for:)))
+        #expect(!KeyShortcut(keyCode: kVK_ANSI_A, modifiers: [.control, .option]).isCommon(character: hotKeys.character(for:)))
+        #expect(!lock.isCommon { _ in nil })
+    }
+
+    @Test("Une frappe d'AppKit : chaque touche de modification à sa place, le reste ignoré")
+    func eventFlags() {
+        func modifiers(_ flags: NSEvent.ModifierFlags) -> KeyShortcut.Modifiers { KeyShortcut(keyCode: 15, flags: flags).modifiers }
+        #expect(modifiers(.control) == .control)
+        #expect(modifiers(.option) == .option)
+        #expect(modifiers(.shift) == .shift)
+        #expect(modifiers(.command) == .command)
+        #expect(modifiers([.function, .capsLock, .numericPad]) == [])
     }
 
     @Test("Noms : ordre des menus, disposition du clavier, touches spéciales ; en anglais aussi")

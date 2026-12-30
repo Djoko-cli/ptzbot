@@ -288,7 +288,7 @@ struct PanelView: View {
                         model.recenter()
                     }
                     .controlSize(.small)
-                    .disabled(!Labels.recenterEnabled(model.state))
+                    .disabled(!Labels.recenterAvailable(supervisor.state, connection: model.service, legacy: legacy, camera: model.state))
                 }
             } notes: {
                 if let note = Labels.positionNote(model.state) {

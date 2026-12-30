@@ -56,6 +56,9 @@ struct ShortcutField: View {
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
             model.cancelRecording()
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
+            model.cancelRecording()
+        }
         .onDisappear {
             model.cancelRecording()
             stopListening()
@@ -69,7 +72,7 @@ struct ShortcutField: View {
     private func listen() {
         guard monitor == nil else { return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            let typed = KeyShortcut(event)
+            let typed = KeyShortcut(keyCode: Int(event.keyCode), flags: event.modifierFlags)
             let isRepeat = event.isARepeat
             MainActor.assumeIsolated {
                 if !isRepeat {
@@ -85,16 +88,5 @@ struct ShortcutField: View {
             NSEvent.removeMonitor(monitor)
         }
         monitor = nil
-    }
-}
-
-private extension KeyShortcut {
-    init(_ event: NSEvent) {
-        var modifiers: Modifiers = []
-        for (flag, modifier) in [(NSEvent.ModifierFlags.control, Modifiers.control), (.option, .option), (.shift, .shift), (.command, .command)]
-        where event.modifierFlags.contains(flag) {
-            modifiers.insert(modifier)
-        }
-        self.init(keyCode: Int(event.keyCode), modifiers: modifiers)
     }
 }

@@ -14,7 +14,7 @@ public final class RecenterShortcutModel {
     public enum Refusal: Equatable, Sendable {
         /// Pas assez de touches de modification (`KeyShortcut.isAllowed`).
         case tooSimple
-        /// macOS l'utilise déjà.
+        /// macOS l'utilise déjà, ou presque toutes ses apps.
         case usedBySystem(KeyShortcut)
         /// macOS n'a pas voulu l'enregistrer.
         case unavailable(KeyShortcut)
@@ -98,7 +98,7 @@ public final class RecenterShortcutModel {
             clear()
         } else if !typed.isAllowed {
             refusal = .tooSimple
-        } else if hotKeys.systemShortcuts().contains(where: { $0.matches(typed) }) {
+        } else if typed.isCommon(character: hotKeys.character(for:)) || hotKeys.systemShortcuts().contains(where: { $0.matches(typed) }) {
             refusal = .usedBySystem(typed)
         } else if !register(typed) {
             refusal = .unavailable(typed)
