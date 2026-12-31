@@ -59,17 +59,22 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
     private let locator: FFmpegLocator
     private let catalog: any CaptureDeviceCatalog
     private let ports: any PortProbe
+    /// L'image « Vie privée activée » posée sur la vidéo ; nil : flux sans elle.
+    private let privacyCard: PrivacyCard?
 
-    public init(configURL: URL, locator: FFmpegLocator, catalog: any CaptureDeviceCatalog, ports: any PortProbe) {
+    public init(configURL: URL, locator: FFmpegLocator, catalog: any CaptureDeviceCatalog, ports: any PortProbe,
+                privacyCard: PrivacyCard? = nil) {
         self.configURL = configURL
         self.locator = locator
         self.catalog = catalog
         self.ports = ports
+        self.privacyCard = privacyCard
     }
 
     /// Le préparateur de l'app : `go2rtc.yaml` de l'utilisateur, vrais appareils, vrai ffmpeg, vrais ports.
-    public static func system(paths: AppPaths) -> Go2RTCPreparer {
-        Go2RTCPreparer(configURL: paths.go2rtcConfig, locator: .system(), catalog: AVFoundationDeviceCatalog(), ports: SystemPortProbe())
+    public static func system(paths: AppPaths, privacyCard: PrivacyCard) -> Go2RTCPreparer {
+        Go2RTCPreparer(configURL: paths.go2rtcConfig, locator: .system(), catalog: AVFoundationDeviceCatalog(), ports: SystemPortProbe(),
+                       privacyCard: privacyCard)
     }
 
     /// Fichier personnalisé : lancé tel quel s'il se lit, avec le port RTSP réglé pour le ménage des enfants de go2rtc
@@ -86,7 +91,7 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
                                        rtspPort: settings.rtspPort))
         }
         let generated: Generated
-        switch generate(settings, requirePresence: true) {
+        switch await generate(settings, requirePresence: true) {
         case let .failure(block): return .blocked(block)
         case let .success(found): generated = found
         }
@@ -103,7 +108,7 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
 
     public func writeConfig(_ settings: Go2RTCSettings) async -> Go2RTCBlock? {
         guard !settings.customConfigEnabled else { return nil }
-        if case let .failure(block) = generate(settings, requirePresence: false) {
+        if case let .failure(block) = await generate(settings, requirePresence: false) {
             return block
         }
         return nil
@@ -122,7 +127,7 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
 
     /// ffmpeg, les noms des appareils, puis le yaml, écrit s'il a changé. Rend le chemin de ffmpeg et les empreintes des
     /// sources du yaml. Sans `requirePresence`, un appareil réglé est écrit même débranché.
-    private func generate(_ settings: Go2RTCSettings, requirePresence: Bool) -> Result<Generated, Go2RTCBlock> {
+    private func generate(_ settings: Go2RTCSettings, requirePresence: Bool) async -> Result<Generated, Go2RTCBlock> {
         guard let ffmpeg = locator.locate(configured: settings.ffmpegPath) else { return .failure(.ffmpegMissing) }
         let cameras = catalog.cameras()
         let microphones = catalog.microphones()
@@ -134,11 +139,14 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
             : settings.microphoneName ?? CaptureDeviceChoice.preferred(in: microphones)
         guard let camera else { return .failure(.cameraMissing) }
         guard let microphone else { return .failure(.microphoneMissing) }
+        let card = await privacyCard?.prepare(videoHeight: settings.resolution.height)
         let text: String
         let captures: [String]
         do {
-            text = try Go2RTCConfig.yaml(settings: settings, ffmpeg: ffmpeg.path, camera: camera, microphone: microphone)
-            captures = try Go2RTCConfig.captureFingerprints(settings: settings, ffmpeg: ffmpeg.path, camera: camera, microphone: microphone)
+            text = try Go2RTCConfig.yaml(settings: settings, ffmpeg: ffmpeg.path, camera: camera, microphone: microphone,
+                                         privacyCard: card)
+            captures = try Go2RTCConfig.captureFingerprints(settings: settings, ffmpeg: ffmpeg.path, camera: camera, microphone: microphone,
+                                         privacyCard: card)
         } catch {
             return .failure(.invalidSettings(error.localizedDescription))
         }

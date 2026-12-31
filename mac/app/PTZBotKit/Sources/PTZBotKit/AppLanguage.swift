@@ -39,6 +39,8 @@ public final class AppLanguageModel {
     public private(set) var selection: AppLanguage
     /// La langue en vigueur : « fr » ou « en ».
     public private(set) var language: String
+    /// Après un changement de langue, pour ce qui n'est pas une vue.
+    @ObservationIgnored public var onChange: (@MainActor () -> Void)?
     @ObservationIgnored private let settings: any SettingsStore
     @ObservationIgnored private let systemPreferences: [String]
     @ObservationIgnored private let apply: @MainActor (String) -> Void
@@ -74,5 +76,6 @@ public final class AppLanguageModel {
         settings.set(choice.appleLanguages, forKey: Self.appleLanguagesKey)
         language = choice.resolved(systemPreferences: systemPreferences)
         apply(language)
+        onChange?()
     }
 }

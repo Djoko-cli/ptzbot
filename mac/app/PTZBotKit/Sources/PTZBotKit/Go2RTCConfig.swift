@@ -33,8 +33,8 @@ public enum Go2RTCConfig {
     /// Le texte du yaml. Les entrées `exec:` sont des blocs repliés `- >-` (sans saut de ligne final), toutes leurs
     /// lignes au même retrait : repliées, elles ne font qu'une ligne, et `killsignal=15` n'est jamais suivi d'un saut
     /// de ligne (avec `- >`, go2rtc lirait le signal « 15\n », enverrait le signal 0, et le ffmpeg vidéo fuirait).
-    public static func yaml(settings: Go2RTCSettings, ffmpeg: String, camera: String, microphone: String) throws(Go2RTCConfigError) -> String {
-        let entries = try execEntries(settings: settings, ffmpeg: ffmpeg, camera: camera, microphone: microphone)
+    public static func yaml(settings: Go2RTCSettings, ffmpeg: String, camera: String, microphone: String, privacyCard: String? = nil) throws(Go2RTCConfigError) -> String {
+        let entries = try execEntries(settings: settings, ffmpeg: ffmpeg, camera: camera, microphone: microphone, privacyCard: privacyCard)
         var lines = [
             "# Écrit par PTZBot (Réglages › Caméra) : ne pas modifier, PTZBot le réécrit.",
             "# Written by PTZBot (Settings › Camera): do not edit, PTZBot rewrites it.",
@@ -65,8 +65,8 @@ public enum Go2RTCConfig {
 
     /// Les empreintes des entrées `exec:` du yaml (vidéo, puis micro), pour le ménage du gardien (`--capture`, spec B3
     /// § 3.2) : le chemin RTSP de leurs ffmpeg, `rtsp://127.0.0.1:<port>/<empreinte>`.
-    public static func captureFingerprints(settings: Go2RTCSettings, ffmpeg: String, camera: String, microphone: String) throws(Go2RTCConfigError) -> [String] {
-        try execEntries(settings: settings, ffmpeg: ffmpeg, camera: camera, microphone: microphone).map {
+    public static func captureFingerprints(settings: Go2RTCSettings, ffmpeg: String, camera: String, microphone: String, privacyCard: String? = nil) throws(Go2RTCConfigError) -> [String] {
+        try execEntries(settings: settings, ffmpeg: ffmpeg, camera: camera, microphone: microphone, privacyCard: privacyCard).map {
             fingerprint(ofSource: $0.joined(separator: " "))
         }
     }
@@ -81,13 +81,13 @@ public enum Go2RTCConfig {
     }
 
     /// Les deux entrées `exec:` (vidéo, puis micro), ligne à ligne, avant repli.
-    static func execEntries(settings: Go2RTCSettings, ffmpeg: String, camera: String, microphone: String) throws(Go2RTCConfigError) -> [[String]] {
+    static func execEntries(settings: Go2RTCSettings, ffmpeg: String, camera: String, microphone: String, privacyCard: String? = nil) throws(Go2RTCConfigError) -> [[String]] {
         try validate(settings)
         let program = try argument(ffmpeg)
         let rate = settings.framerate
         let size = "\(settings.resolution.width)x\(settings.resolution.height)"
         let output = "-rtsp_transport tcp -f rtsp {output}#timeout=30s#killsignal=15"
-        let video = [
+        var video = [
             "exec:\(program) -hide_banner -fflags nobuffer -flags low_delay",
             "-thread_queue_size 1024",
             "-f avfoundation -framerate \(rate) -video_size \(size) -pixel_format nv12 -probesize 32M",
@@ -99,6 +99,10 @@ public enum Go2RTCConfig {
             "-an",
             output,
         ]
+        if let filter = privacyCard.flatMap(privacyFilter) {
+            // Juste après l'entrée.
+            video.insert("-vf \(try argument(filter))", at: 4)
+        }
         let audio = [
             "exec:\(program) -hide_banner -fflags nobuffer -flags low_delay",
             "-thread_queue_size 2048",
@@ -109,6 +113,15 @@ public enum Go2RTCConfig {
             output,
         ]
         return [video, audio]
+    }
+
+    /// Pose l'image de la vie privée au centre de la vidéo (spec B3 § 17). `movie` avec `loop=1` rouvre le fichier à chaque
+    /// image, donc dix fois par seconde ; un seul fil de décodage, sinon il prend plusieurs secondes d'avance. nil si le
+    /// chemin contient un caractère que les filtres d'ffmpeg lisent autrement : le flux part sans l'image.
+    static func privacyFilter(card path: String) -> String? {
+        guard !path.contains(where: { "'\\\"#:%".contains($0) }), !hasControlCharacters(path) else { return nil }
+        return "null[v];movie='\(path)':f=image2:dec_threads=1:format_opts='loop=1\\:framerate=10'[c];"
+            + "[v][c]overlay=(W-w)/2:(H-h)/2:format=yuv420"
     }
 
     static func validate(_ settings: Go2RTCSettings) throws(Go2RTCConfigError) {

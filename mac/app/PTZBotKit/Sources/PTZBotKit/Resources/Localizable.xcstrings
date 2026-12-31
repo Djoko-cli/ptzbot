@@ -3672,6 +3672,23 @@
           }
         }
       }
+    },
+    "Vie privée activée": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy is on"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vie privée activée"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

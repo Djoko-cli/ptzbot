@@ -29,6 +29,8 @@ public final class PanelModel {
     /// Relu quand l'app crée `config.json` au premier lancement (`reloadConfig`).
     public private(set) var config: PTZDConfig
 
+    /// La vie privée, à chaque état reçu de ptzd ; hors connexion, rien : le dernier état connu tient.
+    @ObservationIgnored public var onPrivacy: ((Bool) -> Void)?
     @ObservationIgnored private let transport: any AdminTransport
     @ObservationIgnored private let scheduler: any Scheduler
     @ObservationIgnored private var retry: (any Cancellable)?
@@ -184,6 +186,7 @@ public final class PanelModel {
             }
         case let .state(snapshot):
             state = snapshot
+            onPrivacy?(snapshot.privacy)
         case let .adminState(admin):
             self.admin = admin
             pairing?.adminChanged(admin)

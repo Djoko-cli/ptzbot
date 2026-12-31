@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import PTZBotKit
 
@@ -48,6 +48,31 @@ struct Go2RTCPreparerTests {
         #expect(try String(contentsOf: config, encoding: .utf8) == expected)
         #expect(try Go2RTCFixtures.permissions(config) == 0o600)
         #expect(ports.probed == ["8554/tcp", "8555/tcp", "8555/udp", "1984/tcp/127.0.0.1"])
+    }
+
+    @Test("Image de la vie privée : écrite avant le lancement, à la taille de la vidéo, et citée par le yaml ; impossible à écrire, le flux part sans elle")
+    func privacyCard() async throws {
+        let directory = try Go2RTCFixtures.directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let config = directory.appending(path: "go2rtc.yaml")
+        var settings = Go2RTCFixtures.settings()
+        settings.resolution = Go2RTCSettings.Resolution(width: 1280, height: 720)
+        func launch(card url: URL) async throws -> (yaml: String, captures: [String]) {
+            let preparer = Go2RTCPreparer(configURL: config, locator: .homebrew, catalog: FakeCatalog(), ports: FakePorts(),
+                                          privacyCard: await PrivacyCard(url: url))
+            guard case let .ready(launch) = await preparer.prepare(settings) else { throw Go2RTCBlock.cameraMissing }
+            return (try String(contentsOf: config, encoding: .utf8), launch.captures)
+        }
+        let url = directory.appending(path: "vie-privee.png")
+        let with = try await launch(card: url)
+        #expect(with.yaml.contains("movie='\(url.path)'"))
+        #expect(with.captures == foldedEntries(with.yaml).map { Go2RTCConfig.fingerprint(ofSource: $0) })
+        let image = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
+        #expect(image.pixelsHigh == 200)
+        // Un fichier à la place du dossier : l'image ne peut pas être écrite.
+        let without = try await launch(card: config.appending(path: "vie-privee.png"))
+        #expect(!without.yaml.contains("-vf"))
+        #expect(without.captures.count == 2)
     }
 
     @Test("Bloqué : ffmpeg introuvable, caméra ou micro absents, nom réglé débranché ; rien n'est écrit")

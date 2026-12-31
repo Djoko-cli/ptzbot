@@ -78,8 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bundleVersion: Bundle.main.infoDictionary?["CFBundleVersion"] as? String,
             fileObserver: DispatchFileChangeObserver(url: paths.talkbackState)
         )
+        let privacyCard = PrivacyCard(url: paths.privacyCard)
         let installer = SDKInstaller.system(paths: paths)
-        let preparer = Go2RTCPreparer.system(paths: paths)
+        let preparer = Go2RTCPreparer.system(paths: paths, privacyCard: privacyCard)
         go2rtc = .system(paths: paths, preparer: preparer, scheduler: scheduler)
         go2rtcMonitor = .system(supervisor: go2rtc, paths: paths, scheduler: scheduler)
         sleepWatcher = SystemSleepWatcher(pause: .system(supervisor: go2rtc, paths: paths, scheduler: scheduler))
@@ -122,6 +123,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow = SettingsWindowController(settings: settings, language: language, camera: cameraSettings,
                                                   app: controller, sdk: sdkWindow, recenterShortcut: recenterShortcut)
         super.init()
+        // L'image « Vie privée activée » du flux vidéo suit l'état de ptzd et la langue de l'app.
+        panel.onPrivacy = { privacyCard.show($0) }
+        language.onChange = { privacyCard.languageChanged() }
         controller.onConfigReady = { [panel] in
             panel.reloadConfig(.load(from: paths.config))
         }

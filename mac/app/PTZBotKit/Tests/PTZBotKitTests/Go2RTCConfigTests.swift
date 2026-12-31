@@ -56,6 +56,34 @@ struct Go2RTCConfigTests {
         #expect(try yaml() == Self.expected)
     }
 
+    static let card = "/essai/Library/Application Support/ObsbotNacelle/vie-privee.png"
+
+    @Test("Image de la vie privée : une ligne de plus dans l'entrée vidéo, le reste au caractère près ; un seul argument pour go2rtc")
+    func privacyCard() throws {
+        let settings = Go2RTCFixtures.settings()
+        let text = try Go2RTCConfig.yaml(settings: settings, ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera,
+                                         microphone: Go2RTCFixtures.microphone, privacyCard: Self.card)
+        let filter = "null[v];movie='\(Self.card)':f=image2:dec_threads=1:format_opts='loop=1\\:framerate=10'[c];[v][c]overlay=(W-w)/2:(H-h)/2:format=yuv420"
+        let input = "      -i \"OBSBOT Tiny 2 StreamCamera\"\n"
+        #expect(text == Self.expected.replacingOccurrences(of: input, with: input + "      -vf \"\(filter)\"\n"))
+        let entries = foldedEntries(text)
+        let video = try #require(quoteSplit(String(entries[0].split(separator: "#")[0])))
+        #expect(video[try #require(video.firstIndex(of: "-vf")) + 1] == filter)
+        // Le ménage du gardien vise la commande réellement lancée.
+        let prints = try Go2RTCConfig.captureFingerprints(settings: settings, ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera,
+                                                          microphone: Go2RTCFixtures.microphone, privacyCard: Self.card)
+        #expect(prints == entries.map { Go2RTCConfig.fingerprint(ofSource: $0) })
+    }
+
+    @Test("Un chemin que les filtres d'ffmpeg liraient autrement : le flux part sans l'image, au lieu d'échouer")
+    func privacyCardPath() throws {
+        for path in ["/a'b.png", "/a:b.png", "/a\\b.png", "/a#b.png", "/a\"b.png", "/a%d.png", "/a\nb.png"] {
+            #expect(Go2RTCConfig.privacyFilter(card: path) == nil, "\(path)")
+            #expect(try Go2RTCConfig.yaml(settings: Go2RTCFixtures.settings(), ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera,
+                                          microphone: Go2RTCFixtures.microphone, privacyCard: path) == Self.expected)
+        }
+    }
+
     @Test("Entrées exec en `- >-`, jamais `- >` ; repliées, chacune tient sur une ligne et finit par killsignal=15")
     func foldedBlocks() throws {
         let text = try yaml()

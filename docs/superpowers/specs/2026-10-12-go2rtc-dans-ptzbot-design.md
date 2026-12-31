@@ -505,3 +505,23 @@ Djoko le 31/10/2026, à partir d'un diagnostic fait en lecture seule.
 - **Fichier personnalisé** : aucune surveillance, PTZBot ne sait pas quelle caméra il emploie.
 - **Journal** : au-delà de 10 Mo, `go2rtc.log` est renommé en `go2rtc.log.1` (l'ancien `.1` est remplacé) juste avant un
   lancement ; les dernières lignes d'un gardien resté d'une session tuée suivent alors dans `.1`. Un go2rtc qui tourne des semaines peut dépasser ce seuil.
+
+## 17. L'image « Vie privée activée » dans le flux (demande de Djoko, 31/12/2026)
+
+- **Besoin** : en vie privée, la caméra rend une image noire, que rien ne distingue d'une panne. Le flux montre un œil barré
+  et « Vie privée activée » (« Privacy is on »), partout où il est lu : iPhone, NVR, Maison. Validé par Djoko le 31/12.
+- **Voies** : dans le flux (retenue) ; dans l'app iPhone seulement (NVR et Maison resteraient noirs) ; reconnaître une image
+  noire (écartée : une pièce dans le noir annoncerait à tort la vie privée) ; `drawtext` ou `zmq` (absents de l'ffmpeg de
+  Homebrew).
+- **Mécanisme** : l'ffmpeg de capture pose au centre `vie-privee.png` (dossier de PTZBot), un PNG de 720 × 300 pour 1080
+  lignes, que `movie` rouvre dix fois par seconde (`loop=1`). `dec_threads=1` est nécessaire : sinon le décodeur prend
+  près de 3 s d'avance. PTZBot remplace le fichier (écriture atomique) par l'image ou par une image transparente de même
+  taille, d'après l'état de ptzd ; hors connexion à ptzd, le dernier état connu tient.
+- **Le flux d'abord** : fichier impossible à écrire, ou chemin que les filtres liraient autrement : yaml d'avant, sans
+  l'image. Fichier disparu en route : la dernière image tient. Fichier personnalisé : rien n'est ajouté.
+- **Repli `tilt`** (objectif seulement détourné) : le texte s'affiche par-dessus l'image, avec une ombre. Il ne dit rien du
+  micro, qui n'est coupé qu'en mode natif : les notes du panneau s'en chargent.
+- **Mesuré** (vidéo de synthèse, 1080p à 30 images par seconde) : 16,7 % d'un cœur contre 14,9 % pour la chaîne d'essai,
+  retard médian ajouté sous 1 ms. Avec le vrai go2rtc 1.9.14 : 6,0 % contre 1,6 % pour l'ffmpeg de capture, même format de
+  flux, même nombre d'images reçues, texte visible chez un client en 0,46 s.
+- **Reste au banc** : la vraie caméra, la durée (une nuit), et un mouvement que le NVR noterait quand l'image apparaît.
