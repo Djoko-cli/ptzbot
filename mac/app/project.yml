@@ -50,8 +50,8 @@ targets:
           - _nacelle._tcp
         # go2rtc et ses ffmpeg, descendants de PTZBot, ouvrent la caméra et le micro : macOS demande l'accès au nom de
         # PTZBot (spec B3 § 3.4). Traduit dans InfoPlist.xcstrings.
-        NSCameraUsageDescription: PTZBot diffuse l'image de votre caméra OBSBOT vers HomeKit et l'app iPhone.
-        NSMicrophoneUsageDescription: PTZBot diffuse le son du micro de votre caméra OBSBOT vers HomeKit et l'app iPhone.
+        NSCameraUsageDescription: PTZBot diffuse l'image de votre caméra OBSBOT vers votre NVR et l'app iPhone.
+        NSMicrophoneUsageDescription: PTZBot diffuse le son du micro de votre caméra OBSBOT vers votre NVR et l'app iPhone.
         # Mises à jour (Sparkle 2) : le flux des versions publiées et la clé publique Ed25519 (réglages
         # ci-dessous) ; recherche au lancement puis toutes les 24 h, téléchargement et installation automatiques.
         # Pas de bac à sable, donc pas de service d'installation de Sparkle (SUEnableInstallerLauncherService).
