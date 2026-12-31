@@ -252,6 +252,7 @@ Caméra absente du bus USB depuis le 19/12, go2rtc en marche : le NAS redemandai
 Suites, hors de PTZBot ou à étudier :
 - espacer les nouvelles demandes côté NAS ;
 - relever l'état du bus USB au moment où la caméra disparaît (piste : le hub de l'écran, voir la caméra coincée).
+- alimentation (31/12/2026) : le port de l'écran donne 5 V et 0,9 A (relevé par Djoko), la Tiny 2 est donnée pour 5 V et 0,8 A (fiche d'OBSBOT) : la marge est mince. Elle est de plus reliée en USB 2 (480 Mb/s, constaté), où la norme ne garantit que 0,5 A ; on ne sait pas si le port bride alors le courant. Cause des coupures toujours supposée : essai à une variable, la caméra sur une autre alimentation, avec les gestes du banc du 07/12.
 
 ## Raccourci clavier pour Recentrer, et libellé « NVR » (demande de Djoko, 30/12/2026)
 
