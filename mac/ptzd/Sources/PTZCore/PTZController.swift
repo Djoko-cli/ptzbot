@@ -48,6 +48,8 @@ public final class PTZController {
     /// Retour audio de talkd, lu par `TalkbackWatcher` (spec parler § 5).
     private var talkback: TalkbackAvailability = .unavailable
     private var warmCheck: (any Cancellable)?
+    /// La prochaine relecture qui suit un changement d'écrans.
+    private var screenReread: (any Cancellable)?
 
     public init(
         camera: any CameraDevice,
@@ -233,6 +235,29 @@ public final class PTZController {
         focus.systemWoke()
     }
 
+    /// Les relectures qui suivent une réorganisation des écrans, en secondes : macOS relance alors le flux d'une app qui tient
+    /// la caméra, et celle-ci se réveille environ 2 s plus tard (constat du 01/01/2027, spec B3 § 18).
+    static let screenRereads: [TimeInterval] = [0, 1, 2, 3, 4, 6, 8, 10]
+
+    /// Les écrans du Mac viennent de changer (message `screensChanged` de PTZBot) : en vie privée, l'état réel de la caméra
+    /// est relu de près pendant 10 s au lieu d'attendre la relecture lente de 30 s. Un nouveau changement repart de zéro.
+    public func screensChanged() {
+        screenReread?.cancel()
+        screenReread = nil
+        rereadAfterScreens(0, since: scheduler.now)
+    }
+
+    private func rereadAfterScreens(_ index: Int, since start: TimeInterval) {
+        guard privacy.isActive, index < Self.screenRereads.count else { return }
+        screenReread = scheduler.schedule(after: max(0, start + Self.screenRereads[index] - scheduler.now)) { [weak self] in
+            guard let self else { return }
+            screenReread = nil
+            guard privacy.isActive else { return }
+            privacy.refreshRealState()
+            rereadAfterScreens(index + 1, since: start)
+        }
+    }
+
     /// ptzd démarre sans voir la caméra : son prochain branchement est une mise sous tension, pas un redémarrage de ptzd
     /// (la caméra ne peut pas être restée en mode natif).
     public func cameraAbsentAtStartup() {
@@ -346,7 +371,7 @@ public final class PTZController {
             }
             return nil
         case .pair, .openPairing, .auth, .webrtcOffer, .adminWatch, .revoke, .kick, .unblock, .closePairing, .forgetMe,
-             .aiUpdated:
+             .aiUpdated, .screensChanged:
             // Messages de session et d'administration : le serveur les traite et ne les transmet jamais.
             return (.badMessage, "Message de session inattendu.")
         }

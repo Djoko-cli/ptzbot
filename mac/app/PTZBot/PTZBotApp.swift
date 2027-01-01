@@ -78,9 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             bundleVersion: Bundle.main.infoDictionary?["CFBundleVersion"] as? String,
             fileObserver: DispatchFileChangeObserver(url: paths.talkbackState)
         )
-        let privacyCard = PrivacyCard(url: paths.privacyCard)
+        let capture = PrivacyCapture.system(paths: paths, scheduler: scheduler)
         let installer = SDKInstaller.system(paths: paths)
-        let preparer = Go2RTCPreparer.system(paths: paths, privacyCard: privacyCard)
+        let preparer = Go2RTCPreparer.system(paths: paths, capture: capture)
         go2rtc = .system(paths: paths, preparer: preparer, scheduler: scheduler)
         go2rtcMonitor = .system(supervisor: go2rtc, paths: paths, scheduler: scheduler)
         sleepWatcher = SystemSleepWatcher(pause: .system(supervisor: go2rtc, paths: paths, scheduler: scheduler))
@@ -123,9 +123,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindow = SettingsWindowController(settings: settings, language: language, camera: cameraSettings,
                                                   app: controller, sdk: sdkWindow, recenterShortcut: recenterShortcut)
         super.init()
-        // L'image « Vie privée activée » du flux vidéo suit l'état de ptzd et la langue de l'app.
-        panel.onPrivacy = { privacyCard.show($0) }
-        language.onChange = { privacyCard.languageChanged() }
+        // Caméra et micro fermés pendant la vie privée, d'après l'état de ptzd ; l'image du flux suit la langue de l'app.
+        capture.gardien = { [go2rtc] in go2rtc.usesCustomFile ? nil : go2rtc.gardienPID }
+        panel.onPrivacy = { capture.setPrivate($0) }
+        language.onChange = { capture.languageChanged() }
         controller.onConfigReady = { [panel] in
             panel.reloadConfig(.load(from: paths.config))
         }
@@ -144,6 +145,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         started = true
         panel.start()
         recenterShortcut.start()
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) {
+            [panel] _ in
+            MainActor.assumeIsolated { panel.screensChanged() }
+        }
         // Migration depuis la 1.0.4 (désinscription de l'ancien agent, attendue) ou mise à jour de l'agent classique, hors du
         // fil de l'interface : l'état se relit une fois qu'elles sont faites.
         Task { [talkback] in

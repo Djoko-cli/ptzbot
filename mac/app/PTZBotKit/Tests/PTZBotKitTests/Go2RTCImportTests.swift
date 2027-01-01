@@ -50,7 +50,7 @@ struct Go2RTCImportTests {
         var settings = Go2RTCFixtures.settings()
         settings.password = #"a"b\c d#e"#
         settings.rtspPort = 9554
-        let text = try Go2RTCConfig.yaml(settings: settings, ffmpeg: Go2RTCFixtures.ffmpeg, camera: #"Caméra "A""#, microphone: "Micro d'Anne")
+        let text = try Go2RTCConfig.yaml(settings: settings, ffmpeg: Go2RTCFixtures.ffmpeg, camera: #"Caméra "A""#, microphone: "Micro d'Anne", capture: Go2RTCFixtures.capture)
         #expect(Go2RTCConfigReader.read(text) == Go2RTCImport(
             username: "ptzbot", password: #"a"b\c d#e"#, rtspPort: 9554, webrtcPort: 8555,
             cameraName: #"Caméra "A""#, microphoneName: "Micro d'Anne", ffmpegPath: Go2RTCFixtures.ffmpeg
@@ -137,7 +137,7 @@ struct Go2RTCImportTests {
         let fresh = Go2RTCSettings.restore(from: store, config: config)
         #expect(fresh.password.count == 20)
         #expect(fresh.framerate == 15)
-        try Go2RTCConfigFile.write(try Go2RTCConfig.yaml(settings: saved, ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera, microphone: Go2RTCFixtures.microphone), to: config)
+        try Go2RTCConfigFile.write(try Go2RTCConfig.yaml(settings: saved, ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera, microphone: Go2RTCFixtures.microphone, capture: Go2RTCFixtures.capture), to: config)
         #expect(Go2RTCSettings.restore(from: store, config: config) == saved)
     }
 

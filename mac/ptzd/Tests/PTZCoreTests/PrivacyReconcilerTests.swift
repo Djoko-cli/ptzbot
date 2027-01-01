@@ -890,6 +890,38 @@ struct PrivacyReconcilerTests {
         #expect(runner.inFlight == .privacy(true))
     }
 
+    @Test("Écrans du Mac changés : réveillée après le signal, la caméra est reprotégée en quelques secondes, pas après 30 s", arguments: [0.5, 2, 5, 8])
+    func screensChanged(wakeAfter delay: TimeInterval) {
+        let controller = ready()
+        enterNative(controller)
+        controller.screensChanged()
+        scheduler.advance(by: delay)
+        runner.wakeExternally()
+        scheduler.advance(by: FakeAIRunner.wakeStateTime + 2)
+        #expect(controller.snapshot.privacyMode == .tilt)
+        scheduler.advance(by: PrivacyReconciler.riseMargin)
+        #expect(log.lines.contains { $0.contains("reprotection") })
+    }
+
+    @Test("Écrans changés : relectures bornées à 10 s, reprises à zéro par un nouveau changement ; hors vie privée, aucune")
+    func screensChangedIsBounded() {
+        let controller = ready()
+        let idle = runner.statusReads
+        controller.screensChanged()
+        scheduler.advance(by: 12)
+        #expect(runner.statusReads == idle)
+        enterNative(controller)
+        scheduler.advance(by: 1)
+        let before = runner.statusReads
+        controller.screensChanged()
+        scheduler.advance(by: 5)
+        controller.screensChanged()
+        scheduler.advance(by: 12)
+        let read = runner.statusReads - before
+        #expect(read >= 13 && read <= 14)
+        #expect(controller.snapshot.privacyMode == .native)
+    }
+
     @Test("B : en mode natif, une relecture qui confirme ne change rien à l'état publié")
     func rereadKeepsPublishedState() {
         let controller = ready()

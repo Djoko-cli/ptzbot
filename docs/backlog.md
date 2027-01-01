@@ -264,4 +264,6 @@ Suites, hors de PTZBot ou à étudier :
 
 ## Image « Vie privée activée » dans le flux vidéo (demande de Djoko, 31/12/2026)
 
-**Statut :** codé le 31/12/2026 (spec B3 § 17), pour la prochaine version ; reste le banc, commun avec les deux sujets précédents.
+**Statut :** codé le 31/12/2026, refait le 01/01/2027 (spec B3 § 17 et § 18), pour la prochaine version ; reste le banc, commun avec les deux sujets précédents.
+
+La caméra se réveillait pendant la vie privée à chaque réorganisation des écrans du Mac : elle est maintenant fermée, avec son micro, tant que la vie privée est demandée, et ptzd relit son état dès que les écrans changent.

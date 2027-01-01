@@ -23,6 +23,7 @@ struct ClientMessageTests {
         .closePairing,
         .forgetMe,
         .aiUpdated,
+        .screensChanged,
         .autoExposure(on: true),
         .autoExposure(on: false),
         .recenter,
@@ -47,6 +48,7 @@ struct ClientMessageTests {
         #expect(try NacelleCodec.encode(ClientMessage.adminWatch) == #"{"type":"adminWatch"}"#)
         #expect(try NacelleCodec.encode(ClientMessage.closePairing) == #"{"type":"closePairing"}"#)
         #expect(try NacelleCodec.encode(ClientMessage.aiUpdated) == #"{"type":"aiUpdated"}"#)
+        #expect(try NacelleCodec.encode(ClientMessage.screensChanged) == #"{"type":"screensChanged"}"#)
         #expect(try NacelleCodec.encode(ClientMessage.aiTracking(on: true)) == #"{"on":true,"type":"aiTracking"}"#)
     }
 

@@ -81,6 +81,8 @@ extension ClientMessage: Codable {
             self = .forgetMe
         case "aiUpdated":
             self = .aiUpdated
+        case "screensChanged":
+            self = .screensChanged
         case "autoExposure":
             self = .autoExposure(on: try container.decode(Bool.self, forKey: .on))
         case "recenter":
@@ -150,6 +152,8 @@ extension ClientMessage: Codable {
             try container.encode("forgetMe", forKey: .type)
         case .aiUpdated:
             try container.encode("aiUpdated", forKey: .type)
+        case .screensChanged:
+            try container.encode("screensChanged", forKey: .type)
         case let .autoExposure(on):
             try container.encode("autoExposure", forKey: .type)
             try container.encode(on, forKey: .on)

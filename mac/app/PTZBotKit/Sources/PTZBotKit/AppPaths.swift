@@ -86,9 +86,9 @@ public struct AppPaths: Equatable, Sendable {
         support.appending(path: Go2RTCConfig.fileName)
     }
 
-    /// L'image « Vie privée activée » que l'ffmpeg de capture pose sur la vidéo.
-    public var privacyCard: URL {
-        support.appending(path: PrivacyCard.fileName)
+    /// L'état que ptzd retient d'un lancement à l'autre, dont la vie privée.
+    public var ptzdState: URL {
+        support.appending(path: "state.json")
     }
 
     /// Le journal de go2rtc et de son gardien, à côté de `ptzd.log`.

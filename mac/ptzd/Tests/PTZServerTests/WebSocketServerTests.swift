@@ -715,7 +715,7 @@ struct WebSocketServerTests {
 
     @Test("Administration hors de 127.0.0.1 de confiance : notLocal, journalisé, rien d'autre", arguments: [
         ClientMessage.adminWatch, .revoke(deviceID: "00"), .kick(deviceID: "00"), .unblock(deviceID: "00"), .closePairing,
-        .aiUpdated,
+        .aiUpdated, .screensChanged,
     ])
     func administrationRefused(_ message: ClientMessage) async throws {
         let lines = LineBox()
@@ -1004,6 +1004,22 @@ struct WebSocketServerTests {
         try await send(.aiUpdated, on: admin)
         try await waitUntil { ai.resets == 1 }
         #expect(WebSocketServer.isAdministration(.aiUpdated))
+        withExtendedLifetime(server) {}
+    }
+
+    @Test("screensChanged depuis le Mac : transmis au contrôleur, rien n'est renvoyé (spec B3 § 18)")
+    func screensChangedFromMac() async throws {
+        let (server, ports) = await startServer()
+        let (admin, _) = try await watchAdmin(ports["127.0.0.1"]!)
+        defer { admin.cancel(with: .goingAway, reason: nil) }
+        try await send(.screensChanged, on: admin)
+        // Le message suivant reçoit sa réponse, sans erreur entre les deux.
+        try await send(.adminWatch, on: admin)
+        guard case .adminState = try await next(admin, where: { if case .state = $0 { false } else { true } }) else {
+            Issue.record("attendu : l'état d'administration")
+            return
+        }
+        #expect(WebSocketServer.isAdministration(.screensChanged))
         withExtendedLifetime(server) {}
     }
 

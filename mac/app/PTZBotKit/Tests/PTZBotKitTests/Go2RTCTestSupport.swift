@@ -8,6 +8,8 @@ enum Go2RTCFixtures {
     static let camera = "OBSBOT Tiny 2 StreamCamera"
     static let microphone = "OBSBOT Tiny2 Microphone"
     static let password = "mot-de-passe-de-test"
+    static let capture = CaptureSwitch(script: "/essai/Application Support/capture.sh", permit: "/essai/Application Support/camera-autorisee",
+                                       card: "/essai/Application Support/vie-privee.png")
 
     /// Les réglages par défaut, avec un identifiant et un mot de passe fictifs.
     static func settings() -> Go2RTCSettings {

@@ -510,18 +510,35 @@ Djoko le 31/10/2026, à partir d'un diagnostic fait en lecture seule.
 
 - **Besoin** : en vie privée, la caméra rend une image noire, que rien ne distingue d'une panne. Le flux montre un œil barré
   et « Vie privée activée » (« Privacy is on »), partout où il est lu : iPhone, NVR, Maison. Validé par Djoko le 31/12.
-- **Voies** : dans le flux (retenue) ; dans l'app iPhone seulement (NVR et Maison resteraient noirs) ; reconnaître une image
-  noire (écartée : une pièce dans le noir annoncerait à tort la vie privée) ; `drawtext` ou `zmq` (absents de l'ffmpeg de
-  Homebrew).
-- **Mécanisme** : l'ffmpeg de capture pose au centre `vie-privee.png` (dossier de PTZBot), un PNG de 720 × 300 pour 1080
-  lignes, que `movie` rouvre dix fois par seconde (`loop=1`). `dec_threads=1` est nécessaire : sinon le décodeur prend
-  près de 3 s d'avance. PTZBot remplace le fichier (écriture atomique) par l'image ou par une image transparente de même
-  taille, d'après l'état de ptzd ; hors connexion à ptzd, le dernier état connu tient.
-- **Le flux d'abord** : fichier impossible à écrire, ou chemin que les filtres liraient autrement : yaml d'avant, sans
-  l'image. Fichier disparu en route : la dernière image tient. Fichier personnalisé : rien n'est ajouté.
-- **Repli `tilt`** (objectif seulement détourné) : le texte s'affiche par-dessus l'image, avec une ombre. Il ne dit rien du
-  micro, qui n'est coupé qu'en mode natif : les notes du panneau s'en chargent.
-- **Mesuré** (vidéo de synthèse, 1080p à 30 images par seconde) : 16,7 % d'un cœur contre 14,9 % pour la chaîne d'essai,
-  retard médian ajouté sous 1 ms. Avec le vrai go2rtc 1.9.14 : 6,0 % contre 1,6 % pour l'ffmpeg de capture, même format de
-  flux, même nombre d'images reçues, texte visible chez un client en 0,46 s.
-- **Reste au banc** : la vraie caméra, la durée (une nuit), et un mouvement que le NVR noterait quand l'image apparaît.
+- **Première forme, remplacée le 01/01/2027** : l'image posée par l'ffmpeg de capture par-dessus celle de la caméra, supposée
+  toujours noire. Or la caméra se réveille pendant la vie privée (§ 18) : le texte se serait affiché sur la pièce filmée.
+
+## 18. La caméra et le micro fermés pendant la vie privée (01/01/2027)
+
+- **Constat** : à chaque réorganisation des écrans du Mac (un iPad qui devient écran, par exemple), macOS arrête puis relance le
+  flux ouvert sur la caméra (`UVCAssistant`, « CGS Will Reconfig »). La caméra sort alors de son mode natif et se redresse ;
+  ptzd la lit éveillée à sa relecture suivante (30 s) et la reprotège. Sur une nuit : 20 reprotections sur 20 suivent une
+  relance, de 2 à 31 s après (médiane 22 s). Image et micro sont à tenir pour actifs pendant ce temps.
+- **Voies** : fermer la caméra pendant la vie privée (retenue par Djoko le 01/01) ; relire l'état dès que les écrans changent
+  (retenue aussi, en filet) ; masquer l'image et le son dans le flux (écartée : la caméra continuerait à se réveiller et à
+  bouger) ; un second yaml et un redémarrage de go2rtc (écartée : il couperait le NVR et l'iPhone).
+- **Le lanceur** : les deux sources `exec:` du yaml passent par `capture.sh` (dossier de PTZBot), lancé par `/bin/sh` avec trois
+  listes d'arguments : la caméra (ou le micro), ce qui les remplace, et l'encodage commun. Il choisit la caméra si le fichier
+  `camera-autorisee` existe, sinon l'image fixe (ou le silence), puis devient ffmpeg. Hors vie privée, la commande lancée est
+  celle de la 1.3.0, au mot près.
+- **La bascule** (`PrivacyCapture`) : d'après l'état publié par ptzd, PTZBot retire ou rend l'autorisation, puis envoie SIGTERM aux
+  ffmpeg de l'autre sorte, descendants du gardien seulement, jusqu'à deux relevés de suite sans aucun. go2rtc relance aussitôt
+  une source qui s'arrête, sans couper ses clients. Le convertisseur Opus (le son de l'iPhone) est relancé ensuite : le saut des
+  horodatages le laissait muet après la plupart des retours. L'entrée part dès la demande ; la sortie, quand ptzd a rendu la caméra.
+- **Fermé par défaut** : sans autorisation, rien n'ouvre la caméra. Au lancement, avant la première réponse de ptzd, l'état que
+  ptzd a retenu (`state.json`) décide ; illisible, il vaut vie privée. Script impossible à écrire : go2rtc ne part pas.
+- **Filet** : PTZBot signale à ptzd chaque changement d'écrans (`screensChanged`, 127.0.0.1 seulement) ; en vie privée, l'état réel est
+  relu huit fois en 10 s au lieu d'attendre la relecture de 30 s. Il sert quand une autre app tient la caméra.
+- **Limites** : un fichier de configuration personnalisé n'est pas modifié, donc sa caméra reste ouverte (le filet joue) ;
+  « Pilotage de la caméra » éteint pendant la vie privée, le flux reste sur l'image fixe jusqu'à ce qu'on le rallume.
+- **Essayé** avec le vrai go2rtc 1.9.14, un film à la place de la caméra : clients image et son connectés à travers les
+  bascules, image fixe en 0,4 s, silence complet, aucune image du film plus de 2 s après l'entrée, y compris après trois
+  bascules en moins d'une seconde.
+- **Reste au banc** : la vraie caméra (bascule, temps de retour de l'image, écrans réorganisés en vie privée), l'accès à la caméra
+  demandé ou non de nouveau par macOS, un NVR qui enregistre sans réencoder (les horodatages sautent à l'échange), coreaudiod
+  après plusieurs bascules, une nuit de marche.

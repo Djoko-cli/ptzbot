@@ -59,22 +59,22 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
     private let locator: FFmpegLocator
     private let catalog: any CaptureDeviceCatalog
     private let ports: any PortProbe
-    /// L'image « Vie privée activée » posée sur la vidéo ; nil : flux sans elle.
-    private let privacyCard: PrivacyCard?
+    /// Le choix entre la caméra et la vie privée, préparé avant chaque yaml.
+    private let capture: PrivacyCapture
 
     public init(configURL: URL, locator: FFmpegLocator, catalog: any CaptureDeviceCatalog, ports: any PortProbe,
-                privacyCard: PrivacyCard? = nil) {
+                capture: PrivacyCapture) {
         self.configURL = configURL
         self.locator = locator
         self.catalog = catalog
         self.ports = ports
-        self.privacyCard = privacyCard
+        self.capture = capture
     }
 
     /// Le préparateur de l'app : `go2rtc.yaml` de l'utilisateur, vrais appareils, vrai ffmpeg, vrais ports.
-    public static func system(paths: AppPaths, privacyCard: PrivacyCard) -> Go2RTCPreparer {
+    public static func system(paths: AppPaths, capture: PrivacyCapture) -> Go2RTCPreparer {
         Go2RTCPreparer(configURL: paths.go2rtcConfig, locator: .system(), catalog: AVFoundationDeviceCatalog(), ports: SystemPortProbe(),
-                       privacyCard: privacyCard)
+                       capture: capture)
     }
 
     /// Fichier personnalisé : lancé tel quel s'il se lit, avec le port RTSP réglé pour le ménage des enfants de go2rtc
@@ -139,14 +139,19 @@ public final class Go2RTCPreparer: Go2RTCPreparing {
             : settings.microphoneName ?? CaptureDeviceChoice.preferred(in: microphones)
         guard let camera else { return .failure(.cameraMissing) }
         guard let microphone else { return .failure(.microphoneMissing) }
-        let card = await privacyCard?.prepare(videoHeight: settings.resolution.height)
+        let choice: CaptureSwitch
+        do {
+            choice = try await capture.prepare(videoHeight: settings.resolution.height)
+        } catch {
+            return .failure(.writeFailed(error.localizedDescription))
+        }
         let text: String
         let captures: [String]
         do {
             text = try Go2RTCConfig.yaml(settings: settings, ffmpeg: ffmpeg.path, camera: camera, microphone: microphone,
-                                         privacyCard: card)
+                                         capture: choice)
             captures = try Go2RTCConfig.captureFingerprints(settings: settings, ffmpeg: ffmpeg.path, camera: camera, microphone: microphone,
-                                         privacyCard: card)
+                                         capture: choice)
         } catch {
             return .failure(.invalidSettings(error.localizedDescription))
         }

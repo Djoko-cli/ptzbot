@@ -45,9 +45,8 @@ public enum CoreAudioDetector {
         }
     }
 
-    /// Les ffmpeg vidéo (avfoundation, sans `-vn`) parmi les descendants de `root`, le gardien : ceux de go2rtc
-    /// seulement, pas ceux d'un autre programme.
-    public static func videoFFmpegCount(psOutput: String, root: pid_t) -> Int {
+    /// Les ffmpeg descendants de `root`, le gardien : ceux de go2rtc seulement, pas ceux d'un autre programme.
+    static func ffmpegs(psOutput: String, root: pid_t) -> [Entry] {
         let all = entries(psOutput)
         var descendants: Set<pid_t> = [root]
         var grew = true
@@ -61,9 +60,13 @@ public enum CoreAudioDetector {
         return all.filter { entry in
             guard entry.pid != root, descendants.contains(entry.pid) else { return false }
             let program = entry.command.split(separator: " ").first.map(String.init) ?? ""
-            return (program as NSString).lastPathComponent == "ffmpeg" && entry.command.contains("avfoundation")
-                && !entry.command.contains(" -vn")
-        }.count
+            return (program as NSString).lastPathComponent == "ffmpeg"
+        }
+    }
+
+    /// Les ffmpeg vidéo (avfoundation, sans `-vn`) de go2rtc.
+    public static func videoFFmpegCount(psOutput: String, root: pid_t) -> Int {
+        ffmpegs(psOutput: psOutput, root: root).filter { $0.command.contains("avfoundation") && !$0.command.contains(" -vn") }.count
     }
 
 }

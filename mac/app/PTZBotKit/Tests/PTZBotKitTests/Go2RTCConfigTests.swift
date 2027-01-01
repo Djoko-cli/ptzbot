@@ -25,10 +25,15 @@ struct Go2RTCConfigTests {
         "streams:",
         "  obsbot:",
         "    - >-",
-        "      exec:/opt/homebrew/bin/ffmpeg -hide_banner -fflags nobuffer -flags low_delay",
+        "      exec:/bin/sh \"/essai/Application Support/capture.sh\" \"/essai/Application Support/camera-autorisee\" /opt/homebrew/bin/ffmpeg",
+        "      -hide_banner -fflags nobuffer -flags low_delay",
         "      -thread_queue_size 1024",
         "      -f avfoundation -framerate 30 -video_size 1920x1080 -pixel_format nv12 -probesize 32M",
         "      -i \"OBSBOT Tiny 2 StreamCamera\"",
+        "      --",
+        "      -hide_banner -re -f lavfi -i \"color=black:size=1920x1080:rate=30,format=nv12\"",
+        "      -vf \"null[v];movie='/essai/Application Support/vie-privee.png'[c];[v][c]overlay=(W-w)/2:(H-h)/2:format=yuv420\"",
+        "      --",
         "      -c:v h264_videotoolbox -realtime 1 -g 30 -bf 0 -level 4.0",
         "      -color_range mpeg -r 30",
         "      -b:v 4M -maxrate 6M -bufsize 2M",
@@ -36,10 +41,14 @@ struct Go2RTCConfigTests {
         "      -an",
         "      -rtsp_transport tcp -f rtsp {output}#timeout=30s#killsignal=15",
         "    - >-",
-        "      exec:/opt/homebrew/bin/ffmpeg -hide_banner -fflags nobuffer -flags low_delay",
+        "      exec:/bin/sh \"/essai/Application Support/capture.sh\" \"/essai/Application Support/camera-autorisee\" /opt/homebrew/bin/ffmpeg",
+        "      -hide_banner -fflags nobuffer -flags low_delay",
         "      -thread_queue_size 2048",
         "      -f avfoundation -i \":OBSBOT Tiny2 Microphone\"",
         "      -af aresample=async=1000:first_pts=0",
+        "      --",
+        "      -hide_banner -re -f lavfi -i \"anullsrc=r=48000:cl=stereo\"",
+        "      --",
         "      -c:a aac -ar 48000 -ac 2 -b:a 128k",
         "      -vn",
         "      -rtsp_transport tcp -f rtsp {output}#timeout=30s#killsignal=15",
@@ -48,7 +57,7 @@ struct Go2RTCConfigTests {
 
     private func yaml(_ settings: Go2RTCSettings = Go2RTCFixtures.settings(), camera: String = Go2RTCFixtures.camera,
                       microphone: String = Go2RTCFixtures.microphone) throws -> String {
-        try Go2RTCConfig.yaml(settings: settings, ffmpeg: Go2RTCFixtures.ffmpeg, camera: camera, microphone: microphone)
+        try Go2RTCConfig.yaml(settings: settings, ffmpeg: Go2RTCFixtures.ffmpeg, camera: camera, microphone: microphone, capture: Go2RTCFixtures.capture)
     }
 
     @Test("Modèle exact : les réglages par défaut donnent le pipeline en service")
@@ -56,31 +65,14 @@ struct Go2RTCConfigTests {
         #expect(try yaml() == Self.expected)
     }
 
-    static let card = "/essai/Library/Application Support/ObsbotNacelle/vie-privee.png"
-
-    @Test("Image de la vie privée : une ligne de plus dans l'entrée vidéo, le reste au caractère près ; un seul argument pour go2rtc")
-    func privacyCard() throws {
-        let settings = Go2RTCFixtures.settings()
-        let text = try Go2RTCConfig.yaml(settings: settings, ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera,
-                                         microphone: Go2RTCFixtures.microphone, privacyCard: Self.card)
-        let filter = "null[v];movie='\(Self.card)':f=image2:dec_threads=1:format_opts='loop=1\\:framerate=10'[c];[v][c]overlay=(W-w)/2:(H-h)/2:format=yuv420"
-        let input = "      -i \"OBSBOT Tiny 2 StreamCamera\"\n"
-        #expect(text == Self.expected.replacingOccurrences(of: input, with: input + "      -vf \"\(filter)\"\n"))
-        let entries = foldedEntries(text)
-        let video = try #require(quoteSplit(String(entries[0].split(separator: "#")[0])))
-        #expect(video[try #require(video.firstIndex(of: "-vf")) + 1] == filter)
-        // Le ménage du gardien vise la commande réellement lancée.
-        let prints = try Go2RTCConfig.captureFingerprints(settings: settings, ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera,
-                                                          microphone: Go2RTCFixtures.microphone, privacyCard: Self.card)
-        #expect(prints == entries.map { Go2RTCConfig.fingerprint(ofSource: $0) })
-    }
-
-    @Test("Un chemin que les filtres d'ffmpeg liraient autrement : le flux part sans l'image, au lieu d'échouer")
-    func privacyCardPath() throws {
-        for path in ["/a'b.png", "/a:b.png", "/a\\b.png", "/a#b.png", "/a\"b.png", "/a%d.png", "/a\nb.png"] {
-            #expect(Go2RTCConfig.privacyFilter(card: path) == nil, "\(path)")
-            #expect(try Go2RTCConfig.yaml(settings: Go2RTCFixtures.settings(), ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera,
-                                          microphone: Go2RTCFixtures.microphone, privacyCard: path) == Self.expected)
+    @Test("Image de la vie privée impossible à citer ou absente : fond noir seul, la vie privée tient")
+    func cardPath() throws {
+        for path in ["/a'b.png", "/a:b.png", "/a\\b.png", "/a#b.png", "/a\"b.png", "/a%d.png", "/a\nb.png", nil] {
+            var capture = Go2RTCFixtures.capture
+            capture.card = path
+            let text = try Go2RTCConfig.yaml(settings: Go2RTCFixtures.settings(), ffmpeg: Go2RTCFixtures.ffmpeg, camera: Go2RTCFixtures.camera,
+                                             microphone: Go2RTCFixtures.microphone, capture: capture)
+            #expect(text == Self.expected.replacing(#/      -vf .*\n/#, with: ""), "\(path ?? "nil")")
         }
     }
 
@@ -93,7 +85,7 @@ struct Go2RTCConfigTests {
         let entries = foldedEntries(text)
         #expect(entries.count == 2)
         for entry in entries {
-            #expect(entry.hasPrefix("exec:/opt/homebrew/bin/ffmpeg "))
+            #expect(entry.hasPrefix("exec:/bin/sh "))
             #expect(entry.hasSuffix("{output}#timeout=30s#killsignal=15"))
             #expect(!entry.contains("\n"))
         }
@@ -110,14 +102,14 @@ struct Go2RTCConfigTests {
     @Test("Les empreintes du yaml généré : une par entrée exec:, celle de l'entrée repliée telle que go2rtc la lit")
     func captureFingerprints() throws {
         let prints = try Go2RTCConfig.captureFingerprints(settings: Go2RTCFixtures.settings(), ffmpeg: Go2RTCFixtures.ffmpeg,
-                                                          camera: Go2RTCFixtures.camera, microphone: Go2RTCFixtures.microphone)
+                                                          camera: Go2RTCFixtures.camera, microphone: Go2RTCFixtures.microphone, capture: Go2RTCFixtures.capture)
         #expect(prints == foldedEntries(try yaml()).map { Go2RTCConfig.fingerprint(ofSource: $0) })
         #expect(prints.count == 2)
         #expect(Set(prints).count == 2)
         #expect(prints.allSatisfy { $0.count == 32 && $0.allSatisfy { "0123456789abcdef".contains($0) } })
         // Une autre caméra, une autre empreinte vidéo ; le micro ne change pas.
         let other = try Go2RTCConfig.captureFingerprints(settings: Go2RTCFixtures.settings(), ffmpeg: Go2RTCFixtures.ffmpeg,
-                                                         camera: "Caméra test", microphone: Go2RTCFixtures.microphone)
+                                                         camera: "Caméra test", microphone: Go2RTCFixtures.microphone, capture: Go2RTCFixtures.capture)
         #expect(other[0] != prints[0])
         #expect(other[1] == prints[1])
     }
@@ -127,7 +119,7 @@ struct Go2RTCConfigTests {
         let entries = foldedEntries(try yaml())
         let video = try #require(quoteSplit(String(entries[0].split(separator: "#")[0])))
         let audio = try #require(quoteSplit(String(entries[1].split(separator: "#")[0])))
-        #expect(video.first == "exec:/opt/homebrew/bin/ffmpeg")
+        #expect(video.first == "exec:/bin/sh")
         #expect(video[try #require(video.firstIndex(of: "-i")) + 1] == "OBSBOT Tiny 2 StreamCamera")
         #expect(audio[try #require(audio.firstIndex(of: "-i")) + 1] == ":OBSBOT Tiny2 Microphone")
         #expect(video.last == "{output}")

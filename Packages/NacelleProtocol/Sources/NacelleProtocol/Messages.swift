@@ -37,6 +37,9 @@ public enum ClientMessage: Equatable, Sendable {
     /// PTZBot a recompilé ou réinstallé obsbot-ai : ptzd redémarre son utilitaire et réconcilie la vie privée
     /// (spec § 6.5 bis). 127.0.0.1 seulement.
     case aiUpdated
+    /// Les écrans du Mac viennent de changer : en vie privée, ptzd relit l'état réel de la caméra, que macOS a pu réveiller
+    /// (spec B3 § 18). 127.0.0.1 seulement.
+    case screensChanged
     /// Active (true) ou désactive (false) l'exposition automatique de la caméra ; désactivée, la caméra revient au réglage
     /// d'avant l'activation (spec § 6.11).
     case autoExposure(on: Bool)

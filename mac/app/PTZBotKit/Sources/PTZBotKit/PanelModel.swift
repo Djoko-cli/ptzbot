@@ -106,6 +106,13 @@ public final class PanelModel {
         sendAIUpdated()
     }
 
+    /// Les écrans du Mac viennent de changer : macOS a pu relancer un flux ouvert sur la caméra, ce qui la réveille. En vie
+    /// privée, ptzd relit son état tout de suite (spec B3 § 18). N'efface pas le dernier refus affiché.
+    public func screensChanged() {
+        guard service == .active, state?.privacy == true, let text = try? NacelleCodec.encode(ClientMessage.screensChanged) else { return }
+        transport.send(text)
+    }
+
     private func sendAIUpdated() {
         aiUpdatePending = false
         if let text = try? NacelleCodec.encode(ClientMessage.aiUpdated) {

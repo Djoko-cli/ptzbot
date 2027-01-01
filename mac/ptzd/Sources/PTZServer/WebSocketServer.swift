@@ -522,7 +522,7 @@ public final class WebSocketServer {
 
     nonisolated static func isAdministration(_ message: ClientMessage) -> Bool {
         switch message {
-        case .adminWatch, .revoke, .kick, .unblock, .closePairing, .aiUpdated:
+        case .adminWatch, .revoke, .kick, .unblock, .closePairing, .aiUpdated, .screensChanged:
             true
         default:
             false
@@ -547,6 +547,9 @@ public final class WebSocketServer {
         case .aiUpdated:
             // PTZBot a recompilé obsbot-ai : l'utilitaire repart du nouveau programme (spec § 6.5 bis).
             controller.aiUpdated()
+        case .screensChanged:
+            // PTZBot a vu les écrans changer : la caméra a pu se réveiller en vie privée (spec B3 § 18).
+            controller.screensChanged()
         default:
             break
         }

@@ -6,15 +6,17 @@ import Testing
 @Suite("go2rtc : préparation du lancement et ports", .french, .serialized)
 struct Go2RTCPreparerTests {
     private func preparer(_ directory: URL, locator: FFmpegLocator = .homebrew, catalog: FakeCatalog = FakeCatalog(),
-                          ports: FakePorts = FakePorts()) -> Go2RTCPreparer {
-        Go2RTCPreparer(configURL: directory.appending(path: "go2rtc.yaml"), locator: locator, catalog: catalog, ports: ports)
+                          ports: FakePorts = FakePorts(), captureDirectory: URL? = nil) async -> Go2RTCPreparer {
+        let capture = await PrivacyCapture(directory: captureDirectory ?? directory, isPrivate: false, processes: FakeProcessTable([nil]),
+                                           scheduler: FakeScheduler(), terminate: { _ in }, log: { _ in })
+        return Go2RTCPreparer(configURL: directory.appending(path: "go2rtc.yaml"), locator: locator, catalog: catalog, ports: ports, capture: capture)
     }
 
     @Test("Caméra du yaml donnée au lancement ; sa présence se lit par son nom exact, une caméra virtuelle ne la remplace pas")
     func cameraPresence() async throws {
         let directory = try Go2RTCFixtures.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let present = preparer(directory)
+        let present = await preparer(directory)
         guard case let .ready(launch) = await present.prepare(Go2RTCFixtures.settings()) else {
             Issue.record("préparation bloquée")
             return
@@ -44,35 +46,38 @@ struct Go2RTCPreparerTests {
         #expect(launch.captures == foldedEntries(try String(contentsOf: config, encoding: .utf8)).map { Go2RTCConfig.fingerprint(ofSource: $0) })
         #expect(launch.captures.count == 2)
         let expected = try Go2RTCConfig.yaml(settings: Go2RTCFixtures.settings(), ffmpeg: Go2RTCFixtures.ffmpeg,
-                                             camera: Go2RTCFixtures.camera, microphone: Go2RTCFixtures.microphone)
+                                             camera: Go2RTCFixtures.camera, microphone: Go2RTCFixtures.microphone,
+                                             capture: CaptureSwitch(script: directory.appending(path: "capture.sh").path,
+                                                                    permit: directory.appending(path: "camera-autorisee").path,
+                                                                    card: directory.appending(path: "vie-privee.png").path))
         #expect(try String(contentsOf: config, encoding: .utf8) == expected)
         #expect(try Go2RTCFixtures.permissions(config) == 0o600)
         #expect(ports.probed == ["8554/tcp", "8555/tcp", "8555/udp", "1984/tcp/127.0.0.1"])
     }
 
-    @Test("Image de la vie privée : écrite avant le lancement, à la taille de la vidéo, et citée par le yaml ; impossible à écrire, le flux part sans elle")
-    func privacyCard() async throws {
+    @Test("Vie privée : script et image écrits avant le lancement, à la taille de la vidéo, et cités par le yaml ; script impossible à écrire, bloqué")
+    func privacyCapture() async throws {
         let directory = try Go2RTCFixtures.directory()
         defer { try? FileManager.default.removeItem(at: directory) }
-        let config = directory.appending(path: "go2rtc.yaml")
         var settings = Go2RTCFixtures.settings()
         settings.resolution = Go2RTCSettings.Resolution(width: 1280, height: 720)
-        func launch(card url: URL) async throws -> (yaml: String, captures: [String]) {
-            let preparer = Go2RTCPreparer(configURL: config, locator: .homebrew, catalog: FakeCatalog(), ports: FakePorts(),
-                                          privacyCard: await PrivacyCard(url: url))
-            guard case let .ready(launch) = await preparer.prepare(settings) else { throw Go2RTCBlock.cameraMissing }
-            return (try String(contentsOf: config, encoding: .utf8), launch.captures)
+        guard case .ready = await preparer(directory).prepare(settings) else {
+            Issue.record("préparation bloquée")
+            return
         }
-        let url = directory.appending(path: "vie-privee.png")
-        let with = try await launch(card: url)
-        #expect(with.yaml.contains("movie='\(url.path)'"))
-        #expect(with.captures == foldedEntries(with.yaml).map { Go2RTCConfig.fingerprint(ofSource: $0) })
-        let image = try #require(NSBitmapImageRep(data: Data(contentsOf: url)))
-        #expect(image.pixelsHigh == 200)
-        // Un fichier à la place du dossier : l'image ne peut pas être écrite.
-        let without = try await launch(card: config.appending(path: "vie-privee.png"))
-        #expect(!without.yaml.contains("-vf"))
-        #expect(without.captures.count == 2)
+        let text = try String(contentsOf: directory.appending(path: "go2rtc.yaml"), encoding: .utf8)
+        for name in ["capture.sh", "camera-autorisee", "vie-privee.png"] {
+            let url = directory.appending(path: name)
+            #expect(text.contains(url.path), "\(name)")
+            #expect(FileManager.default.fileExists(atPath: url.path), "\(name)")
+        }
+        #expect(try #require(NSBitmapImageRep(data: Data(contentsOf: directory.appending(path: "vie-privee.png")))).pixelsHigh == 200)
+        // Un fichier à la place du dossier : sans script, la caméra ne pourrait pas être fermée.
+        let blocked = await preparer(directory, captureDirectory: directory.appending(path: "go2rtc.yaml")).prepare(settings)
+        guard case .blocked(.writeFailed) = blocked else {
+            Issue.record("attendu : bloqué, reçu \(blocked)")
+            return
+        }
     }
 
     @Test("Bloqué : ffmpeg introuvable, caméra ou micro absents, nom réglé débranché ; rien n'est écrit")
