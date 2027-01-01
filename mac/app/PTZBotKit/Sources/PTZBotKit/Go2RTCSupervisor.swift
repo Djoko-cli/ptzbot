@@ -101,6 +101,9 @@ public final class Go2RTCSupervisor {
     public private(set) var usesCustomFile = false
     /// Le pid du gardien en cours : go2rtc et ses ffmpeg en descendent (détecteur de coreaudiod).
     public private(set) var gardienPID: pid_t?
+    /// Le même, seulement si les captures de go2rtc viennent du yaml de PTZBot : celles d'un fichier personnalisé ne sont pas à
+    /// lui, `PrivacyCapture` n'y touche pas.
+    public var ownCapturesRoot: pid_t? { usesCustomFile ? nil : gardienPID }
     /// Le Mac va dormir, ou dort : go2rtc est arrêté (ou en échec « absente ») en attendant le vrai réveil, et `start()`,
     /// `restart()` et `captureDeviceConnected()` ne lancent rien (`pauseForSleep`, `resumeAfterSleep`, spec B3 § 15).
     public private(set) var isPausedForSleep = false

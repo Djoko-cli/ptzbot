@@ -79,6 +79,7 @@ struct Go2RTCSupervisorTests {
         #expect(supervisor.gardienPID == process.pid)
         #expect(supervisor.launchCount == 1)
         #expect(!supervisor.usesCustomFile)
+        #expect(supervisor.ownCapturesRoot == supervisor.gardienPID)
         supervisor.start()
         await supervisor.waitForPreparation()
         #expect(launcher.launched.count == 1)
@@ -826,6 +827,9 @@ struct Go2RTCSupervisorTests {
         let supervisor = makeSupervisor()
         await started(supervisor)
         #expect(supervisor.usesCustomFile)
+        // Ses ffmpeg ne sont pas à PTZBot : la vie privée n'y touche pas.
+        #expect(supervisor.gardienPID != nil)
+        #expect(supervisor.ownCapturesRoot == nil)
         #expect(try #require(launcher.last).arguments == ["--parent", "4242", "--arret", "10", "--rtsp", "8554", "--", paths.go2rtc.path, "-config", "/perso/go2rtc.yaml"])
         // Sans port connu, ni --rtsp ni --capture : pas de ménage du tout.
         #expect(supervisor.arguments(for: Go2RTCLaunch(config: URL(fileURLWithPath: "/perso/go2rtc.yaml"), ffmpegDirectory: nil, custom: true))

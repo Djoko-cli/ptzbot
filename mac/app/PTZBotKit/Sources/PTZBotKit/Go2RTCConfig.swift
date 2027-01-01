@@ -150,7 +150,8 @@ public enum Go2RTCConfig {
     static func argument(_ value: String) throws(Go2RTCConfigError) -> String {
         let hasDouble = value.contains("\"")
         let hasSingle = value.contains("'")
-        guard !value.isEmpty, !value.contains("#"), !hasControlCharacters(value), !(hasDouble && hasSingle) else {
+        // « -- » seul séparerait les parties du lanceur.
+        guard !value.isEmpty, value != "--", !value.contains("#"), !hasControlCharacters(value), !(hasDouble && hasSingle) else {
             throw .unsupportedName(value)
         }
         if !hasDouble, !hasSingle, !value.contains(" ") {

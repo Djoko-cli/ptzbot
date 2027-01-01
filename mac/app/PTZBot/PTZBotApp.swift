@@ -124,7 +124,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                                   app: controller, sdk: sdkWindow, recenterShortcut: recenterShortcut)
         super.init()
         // Caméra et micro fermés pendant la vie privée, d'après l'état de ptzd ; l'image du flux suit la langue de l'app.
-        capture.gardien = { [go2rtc] in go2rtc.usesCustomFile ? nil : go2rtc.gardienPID }
+        capture.gardien = { [go2rtc] in go2rtc.ownCapturesRoot }
         panel.onPrivacy = { capture.setPrivate($0) }
         language.onChange = { capture.languageChanged() }
         controller.onConfigReady = { [panel] in

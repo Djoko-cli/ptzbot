@@ -45,8 +45,8 @@ public enum CoreAudioDetector {
         }
     }
 
-    /// Les ffmpeg descendants de `root`, le gardien : ceux de go2rtc seulement, pas ceux d'un autre programme.
-    static func ffmpegs(psOutput: String, root: pid_t) -> [Entry] {
+    /// Les processus descendants de `root`, sans lui.
+    static func descendants(psOutput: String, root: pid_t) -> [Entry] {
         let all = entries(psOutput)
         var descendants: Set<pid_t> = [root]
         var grew = true
@@ -57,8 +57,12 @@ public enum CoreAudioDetector {
                 grew = true
             }
         }
-        return all.filter { entry in
-            guard entry.pid != root, descendants.contains(entry.pid) else { return false }
+        return all.filter { $0.pid != root && descendants.contains($0.pid) }
+    }
+
+    /// Les ffmpeg descendants de `root`, le gardien : ceux de go2rtc seulement, pas ceux d'un autre programme.
+    static func ffmpegs(psOutput: String, root: pid_t) -> [Entry] {
+        descendants(psOutput: psOutput, root: root).filter { entry in
             let program = entry.command.split(separator: " ").first.map(String.init) ?? ""
             return (program as NSString).lastPathComponent == "ffmpeg"
         }

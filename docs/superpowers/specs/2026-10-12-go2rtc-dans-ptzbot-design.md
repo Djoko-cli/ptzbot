@@ -527,7 +527,8 @@ Djoko le 31/10/2026, à partir d'un diagnostic fait en lecture seule.
   `camera-autorisee` existe, sinon l'image fixe (ou le silence), puis devient ffmpeg. Hors vie privée, la commande lancée est
   celle de la 1.3.0, au mot près.
 - **La bascule** (`PrivacyCapture`) : d'après l'état publié par ptzd, PTZBot retire ou rend l'autorisation, puis envoie SIGTERM aux
-  ffmpeg de l'autre sorte, descendants du gardien seulement, jusqu'à deux relevés de suite sans aucun. go2rtc relance aussitôt
+  ffmpeg de l'autre sorte, descendants du gardien seulement, jusqu'à deux relevés de suite sans aucun, ni
+  lanceur encore en route ; puis un relevé toutes les 30 s tant que dure la vie privée. go2rtc relance aussitôt
   une source qui s'arrête, sans couper ses clients. Le convertisseur Opus (le son de l'iPhone) est relancé ensuite : le saut des
   horodatages le laissait muet après la plupart des retours. L'entrée part dès la demande ; la sortie, quand ptzd a rendu la caméra.
 - **Fermé par défaut** : sans autorisation, rien n'ouvre la caméra. Au lancement, avant la première réponse de ptzd, l'état que

@@ -23,13 +23,16 @@ public struct CaptureSwitch: Equatable, Sendable {
 /// go2rtc lance ses deux captures par un script, qui choisit : la caméra (ou le micro) si le fichier d'autorisation existe,
 /// sinon une image fixe (ou du silence), au même format. À chaque bascule, PTZBot pose ou retire l'autorisation, puis arrête
 /// en douceur les ffmpeg de l'autre sorte ; go2rtc relance aussitôt une source qui s'arrête, sans couper ses clients. Sans
-/// autorisation, rien n'ouvre la caméra : un oubli ou une erreur d'écriture ferme, il n'ouvre pas.
+/// autorisation, rien n'ouvre la caméra ; une autorisation impossible à retirer se voit dans le journal. Tant que dure la vie
+/// privée, les processus sont relus de loin en loin : une caméra rouverte malgré tout est refermée.
 @MainActor
 public final class PrivacyCapture {
     /// Les arrêts demandés : un relevé des processus à chaque délai, jusqu'à deux relevés de suite sans ffmpeg à arrêter (le
     /// script a pu lire l'autorisation juste avant la bascule). Un ffmpeg figé ne sort qu'au quatrième SIGTERM.
     static let passDelays: [TimeInterval] = [0, 1, 1, 1, 1, 1, 5, 5, 5, 10]
     static let cleanPasses = 2
+    /// Ensuite, tant que dure la vie privée.
+    static let watchInterval: TimeInterval = 30
 
     /// La vie privée est demandée : caméra et micro fermés.
     public private(set) var isPrivate: Bool
@@ -68,12 +71,13 @@ public final class PrivacyCapture {
                        scheduler: scheduler, terminate: { kill($0, SIGTERM) }, log: { Go2RTCJournal.append($0, to: paths.go2rtcLog) })
     }
 
-    /// La vie privée retenue par ptzd (`state.json`), lue comme lui : sans fichier, non ; illisible, oui par précaution.
+    /// La vie privée retenue par ptzd (`state.json`), lue comme lui : sans fichier, non ; illisible, oui par
+    /// précaution ; oui aussi si la caméra est restée dans son mode natif.
     static func retainedPrivacy(at url: URL) -> Bool {
-        struct Retained: Decodable { var privacy: Bool }
+        struct Retained: Decodable { var privacy: Bool; var native: Bool? }
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
         guard let data = try? Data(contentsOf: url), let state = try? JSONDecoder().decode(Retained.self, from: data) else { return true }
-        return state.privacy
+        return state.privacy || state.native == true
     }
 
     // MARK: - Fichiers
@@ -85,6 +89,12 @@ public final class PrivacyCapture {
         try Data(Self.scriptText.utf8).write(to: script, options: .atomic)
         let hasCard = writeCard()
         applyPermit()
+        if isPrivate {
+            // La veille repart pour ce go2rtc-là, une seule à la fois.
+            ticket += 1
+            pending?.cancel()
+            schedulePass(Self.passDelays.count, clean: Self.cleanPasses, ticket: ticket)
+        }
         return CaptureSwitch(script: script.path, permit: permit.path, card: hasCard ? card.path : nil)
     }
 
@@ -106,7 +116,7 @@ public final class PrivacyCapture {
     }
 
     /// Le lanceur : `capture.sh <autorisation> <ffmpeg> <caméra…> -- <vie privée…> -- <commun…>`. Il garde les arguments de
-    /// la partie choisie et ceux communs, puis devient ffmpeg (`exec`) : même processus, même nom, même ménage du gardien.
+    /// la partie choisie et ceux communs, puis devient ffmpeg (`exec`) : même processus, même nom.
     static let scriptText = """
     #!/bin/sh
     # Écrit par PTZBot : ne pas modifier, PTZBot le réécrit. / Written by PTZBot: do not edit, PTZBot rewrites it.
@@ -163,8 +173,10 @@ public final class PrivacyCapture {
         }
     }
 
+    /// Un relevé : aux délais de `passDelays`, puis tous les `watchInterval`.
     private func schedulePass(_ index: Int, clean: Int, ticket current: Int) {
-        pending = scheduler.schedule(after: Self.passDelays[index]) { [weak self] in
+        let delay = index < Self.passDelays.count ? Self.passDelays[index] : Self.watchInterval
+        pending = scheduler.schedule(after: delay) { [weak self] in
             guard let self else { return }
             pending = nil
             let processes = processes
@@ -176,23 +188,41 @@ public final class PrivacyCapture {
     }
 
     private func read(_ output: String?, index: Int, clean: Int, ticket current: Int) {
-        guard current == ticket, let root = gardien() else { return }
-        // Un relevé raté n'apprend rien : ni arrêt, ni fin.
+        guard current == ticket else { return }
+        guard let root = gardien() else {
+            // go2rtc arrêté ou en relance : la veille continue pour le suivant.
+            if isPrivate {
+                schedulePass(Self.passDelays.count, clean: Self.cleanPasses, ticket: current)
+            }
+            return
+        }
         let wrong = output.map { Self.captures(psOutput: $0, root: root, marker: isPrivate ? "-f avfoundation" : "-f lavfi") }
         wrong?.forEach(terminate)
-        let clean = wrong?.isEmpty == true ? clean + 1 : 0
+        // Propre : rien à arrêter, ni lanceur qui a peut-être déjà lu l'autorisation d'avant. Un relevé raté n'apprend rien.
+        let isClean = wrong?.isEmpty == true && output.map { Self.isLaunching(psOutput: $0, root: root, script: script.path) } == false
+        let clean = isClean ? clean + 1 : 0
         if clean == 1, let output {
             // La source du son vient de changer : go2rtc relance aussi le convertisseur Opus de l'iPhone, que le saut des
             // horodatages laisserait muet (constaté : quatre retours de son sur cinq perdus).
             Self.captures(psOutput: output, root: root, marker: "libopus").forEach(terminate)
         }
-        guard clean < Self.cleanPasses else { return }
-        guard index + 1 < Self.passDelays.count else {
+        if index == Self.passDelays.count - 1, clean < Self.cleanPasses {
             log(isPrivate ? "vie privée : la caméra ou le micro sont peut-être encore ouverts, ffmpeg ne s'arrête pas"
                 : "fin de la vie privée : l'image fixe ne s'arrête pas")
-            return
         }
-        schedulePass(index + 1, clean: clean, ticket: current)
+        if clean >= Self.cleanPasses || index + 1 >= Self.passDelays.count {
+            guard isPrivate else { return }
+            // Une caméra retrouvée ouverte pendant la veille : les relevés rapprochés reprennent.
+            let reopened = index >= Self.passDelays.count && !(wrong?.isEmpty ?? true)
+            schedulePass(reopened ? 1 : Self.passDelays.count, clean: clean, ticket: current)
+        } else {
+            schedulePass(index + 1, clean: clean, ticket: current)
+        }
+    }
+
+    /// Un lanceur n'est pas encore devenu ffmpeg.
+    static func isLaunching(psOutput: String, root: pid_t, script: String) -> Bool {
+        CoreAudioDetector.descendants(psOutput: psOutput, root: root).contains { $0.command.hasPrefix("/bin/sh \(script) ") }
     }
 
     /// Les ffmpeg descendants de `root` dont la commande contient `marker`.

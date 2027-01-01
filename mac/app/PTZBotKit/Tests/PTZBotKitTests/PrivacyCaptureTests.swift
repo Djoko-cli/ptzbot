@@ -159,7 +159,7 @@ struct PrivacyCaptureTests {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let url = directory.appending(path: "state.json")
             #expect(!PrivacyCapture.retainedPrivacy(at: url))
-            for (text, expected) in [(#"{"privacy":true,"native":true}"#, true), (#"{"privacy":false}"#, false), ("{", true), ("{}", true)] {
+            for (text, expected) in [(#"{"privacy":true,"native":true}"#, true), (#"{"privacy":false}"#, false), (#"{"privacy":false,"native":true}"#, true), ("{", true), ("{}", true)] {
                 try Data(text.utf8).write(to: url)
                 #expect(PrivacyCapture.retainedPrivacy(at: url) == expected, "\(text)")
             }
@@ -181,13 +181,15 @@ struct PrivacyCaptureTests {
             await advance(capture, by: 1)
             #expect(calls.terminated == [102, 103, 104])
             await advance(capture, by: 1)
-            await advance(capture, by: 60)
             #expect(calls.terminated == [102, 103, 104])
             #expect(table.reads == 3)
-            // Le même état répété par ptzd ne relance rien.
+            // Le même état répété par ptzd ne relance rien ; la veille passe toutes les 30 s.
             capture.setPrivate(true)
-            await advance(capture, by: 60)
+            await advance(capture, by: 29)
             #expect(table.reads == 3)
+            await advance(capture, by: 1)
+            #expect(table.reads == 4)
+            #expect(calls.terminated == [102, 103, 104])
             #expect(calls.lines.count == 1)
         }
     }
@@ -206,6 +208,49 @@ struct PrivacyCaptureTests {
         }
     }
 
+    @Test("Un lanceur pas encore devenu ffmpeg a pu lire l'ancienne autorisation : relevé non propre, sa caméra est arrêtée dès qu'elle paraît")
+    func launchingCapture() async throws {
+        try await withDirectory { directory in
+            let launching = "100 1 /x/gardien\n101 100 /x/go2rtc\n105 101 /bin/sh \(directory.path)/capture.sh \(directory.path)/camera-autorisee /opt/homebrew/bin/ffmpeg -f avfoundation"
+            let late = "100 1 /x/gardien\n101 100 /x/go2rtc\n105 101 /opt/homebrew/bin/ffmpeg -hide_banner -f avfoundation -i Caméra"
+            let capture = make(directory, processes: FakeProcessTable([launching, launching, launching, late, Self.hidden]))
+            _ = try capture.prepare(videoHeight: 1080)
+            capture.setPrivate(true)
+            for _ in 0..<3 { await advance(capture, by: 1) }
+            #expect(calls.terminated.isEmpty)
+            await advance(capture, by: 1)
+            #expect(calls.terminated == [105])
+        }
+    }
+
+    @Test("Caméra retrouvée ouverte bien après l'entrée, ou dans une session commencée en vie privée : refermée, puis suivie de près")
+    func reopened() async throws {
+        try await withDirectory { directory in
+            let table = FakeProcessTable([Self.hidden, Self.camera, Self.hidden])
+            let capture = make(directory, isPrivate: true, processes: table)
+            let choice = try capture.prepare(videoHeight: 1080)
+            await advance(capture, by: 30)
+            #expect(calls.terminated.isEmpty)
+            await advance(capture, by: 30)
+            #expect(calls.terminated == [102, 103])
+            await advance(capture, by: 1)
+            #expect(calls.terminated == [102, 103, 104])
+            // go2rtc relancé pendant la vie privée : toujours pas d'autorisation, une seule veille.
+            _ = try capture.prepare(videoHeight: 1080)
+            #expect(!FileManager.default.fileExists(atPath: choice.permit))
+            await advance(capture, by: 1)
+            let reads = table.reads
+            await advance(capture, by: 30)
+            #expect(table.reads == reads + 1)
+            // Sortie, puis plus aucun relevé une fois la caméra rendue.
+            capture.setPrivate(false)
+            for _ in 0..<40 { await advance(capture, by: 1) }
+            let last = table.reads
+            await advance(capture, by: 300)
+            #expect(table.reads == last)
+        }
+    }
+
     @Test("Un ffmpeg figé : redemandé à chaque relevé, au moins quatre fois en 5 s ; toujours là, le journal le dit")
     func stuckCapture() async throws {
         try await withDirectory { directory in
@@ -214,9 +259,12 @@ struct PrivacyCaptureTests {
             capture.setPrivate(true)
             for _ in 0..<5 { await advance(capture, by: 1) }
             #expect(calls.terminated.filter { $0 == 102 }.count >= 4)
-            for _ in 0..<60 { await advance(capture, by: 1) }
+            for _ in 0..<28 { await advance(capture, by: 1) }
             #expect(calls.terminated.filter { $0 == 102 }.count == PrivacyCapture.passDelays.count)
             #expect(calls.lines.last?.contains("peut-être encore ouverts") == true)
+            // Jamais abandonné.
+            await advance(capture, by: 30)
+            #expect(calls.terminated.filter { $0 == 102 }.count == PrivacyCapture.passDelays.count + 1)
         }
     }
 

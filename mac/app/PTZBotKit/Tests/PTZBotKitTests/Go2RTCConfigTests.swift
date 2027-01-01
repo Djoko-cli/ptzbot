@@ -65,6 +65,11 @@ struct Go2RTCConfigTests {
         #expect(try yaml() == Self.expected)
     }
 
+    @Test("Un appareil nommé « -- » séparerait les parties du lanceur : refusé")
+    func separatorName() {
+        #expect(throws: Go2RTCConfigError.unsupportedName("--")) { try yaml(camera: "--") }
+    }
+
     @Test("Image de la vie privée impossible à citer ou absente : fond noir seul, la vie privée tient")
     func cardPath() throws {
         for path in ["/a'b.png", "/a:b.png", "/a\\b.png", "/a#b.png", "/a\"b.png", "/a%d.png", "/a\nb.png", nil] {
